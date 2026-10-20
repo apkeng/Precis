@@ -1,8 +1,12 @@
 import { useCallback, useState } from 'react';
 import { api, referenceDate, usingSampleData } from './api';
 import type { AskAnswer, Period, Quiz } from './api';
+import { ApiError } from './api/http';
+import { signOut } from './auth/reader';
+import { useAccount } from './auth/useAccount';
 import { Explore } from './screens/Explore';
 import { EventView } from './screens/EventView';
+import { QuizAccess } from './screens/QuizAccess';
 import { QuizRun, type QuizState } from './screens/QuizRun';
 import { QuizSetup, type QuizSettings } from './screens/QuizSetup';
 import { Results } from './screens/Results';
@@ -18,9 +22,16 @@ const NAV: [label: string, views: View[]][] = [
   ['Quiz', ['setup', 'quiz', 'results']],
 ];
 
+const QUIZ_VIEWS: View[] = ['setup', 'quiz', 'results'];
+
+// The login email links to /?signin=1: open straight on the quiz sign-in.
+const fromLoginEmail = new URLSearchParams(window.location.search).has('signin');
+if (fromLoginEmail) window.history.replaceState(null, '', window.location.pathname);
+
 export default function App() {
   const initial = defaultPreset(referenceDate);
-  const [view, setViewState] = useState<View>('explore');
+  const [view, setViewState] = useState<View>(fromLoginEmail ? 'setup' : 'explore');
+  const reader = useAccount();
   const [period, setPeriodState] = useState<Period>({ from: initial.from, to: initial.to });
   const [preset, setPreset] = useState<string | null>(initial.key);
   const [selected, setSelected] = useState<string[]>(TOPIC_IDS);
@@ -44,6 +55,20 @@ export default function App() {
   const openEvent = (id: string) => {
     setEventId(id);
     setView('event');
+  };
+  /** Before drafting a quiz: true if the reader may, otherwise sends them
+   * to sign in or subscribe. */
+  const requireQuizAccess = () => {
+    if (reader.quizAccess) return true;
+    setView('setup');
+    return false;
+  };
+  /** A quiz call refused for lack of access (e.g. it ran out mid-session). */
+  const onQuizError = (err: unknown) => {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 402)) {
+      reader.refresh();
+      setView('setup');
+    }
   };
   const startQuiz = (quiz: Quiz) => {
     setRun({ quiz, qi: 0, picked: null, revealed: false, answers: [] });
@@ -71,6 +96,14 @@ export default function App() {
               </button>
             ))}
           </nav>
+          {reader.user && (
+            <div className="reader-user">
+              <span>{reader.user.email}</span>
+              <button className="link" onClick={() => signOut()}>
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -129,6 +162,8 @@ export default function App() {
           onAnswer={(a) => setAsks((s) => ({ ...s, [eventId]: [a, ...(s[eventId] ?? [])] }))}
           onBack={() => setView('explore')}
           onTrace={() => setView('trace')}
+          requireQuizAccess={requireQuizAccess}
+          onQuizError={onQuizError}
           onQuiz={startQuiz}
         />
       )}
@@ -140,10 +175,13 @@ export default function App() {
           onBack={() => setView('event')}
           onOpenEvent={openEvent}
           onWiden={(p) => setPeriod(p)}
+          requireQuizAccess={requireQuizAccess}
+          onQuizError={onQuizError}
           onQuiz={startQuiz}
         />
       )}
-      {view === 'setup' && (
+      {QUIZ_VIEWS.includes(view) && !reader.quizAccess && <QuizAccess reader={reader} />}
+      {view === 'setup' && reader.quizAccess && (
         <QuizSetup
           period={period}
           events={events}
@@ -151,10 +189,11 @@ export default function App() {
           setSelected={setSelected}
           settings={settings}
           setSettings={setSettings}
+          onQuizError={onQuizError}
           onStart={startQuiz}
         />
       )}
-      {view === 'quiz' && run && (
+      {view === 'quiz' && run && reader.quizAccess && (
         <QuizRun
           state={run}
           setState={setRun}
@@ -163,7 +202,7 @@ export default function App() {
           onOpenEvent={openEvent}
         />
       )}
-      {view === 'results' && run && (
+      {view === 'results' && run && reader.quizAccess && (
         <Results
           period={period}
           state={run}

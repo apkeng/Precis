@@ -14,6 +14,8 @@ interface Props {
   onBack: () => void;
   onTrace: () => void;
   onQuiz: (quiz: Quiz) => void;
+  requireQuizAccess: () => boolean;
+  onQuizError: (err: unknown) => void;
 }
 
 function Labelled({ label, children }: { label: string; children: ReactNode }) {
@@ -25,7 +27,7 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace, onQuiz }: Props) {
+export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace, onQuiz, requireQuizAccess, onQuizError }: Props) {
   const event = useAsync(() => api.getEvent(eventId), [eventId]);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [question, setQuestion] = useState('');
@@ -50,6 +52,7 @@ export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace,
   };
 
   const startPractice = async () => {
+    if (!requireQuizAccess()) return;
     setPractice('loading');
     try {
       const quiz = await api.eventQuiz(eventId);
@@ -59,6 +62,7 @@ export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace,
       } else setPractice('empty');
     } catch (err) {
       setPractice(errorMessage(err));
+      onQuizError(err);
     }
   };
 

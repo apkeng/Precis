@@ -14,6 +14,8 @@ interface Props {
   onOpenEvent: (id: string) => void;
   onWiden: (p: Period) => void;
   onQuiz: (quiz: Quiz) => void;
+  requireQuizAccess: () => boolean;
+  onQuizError: (err: unknown) => void;
 }
 
 const TONE_BG: Record<Tone, string> = {
@@ -71,7 +73,7 @@ function dateRange(key: Exclude<DateKey, 'custom'>, period: Period): Period {
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
-export function TraceView({ eventId, period, onPick, onBack, onOpenEvent, onWiden, onQuiz }: Props) {
+export function TraceView({ eventId, period, onPick, onBack, onOpenEvent, onWiden, onQuiz, requireQuizAccess, onQuizError }: Props) {
   const trace = useAsync(() => api.trace(eventId, period), [eventId, period.from, period.to]);
   const choices = useAsync(() => api.listEvents(period, TOPIC_IDS), [period.from, period.to]);
   const [filter, setFilter] = useState<Filter>(todayOnly);
@@ -117,6 +119,7 @@ export function TraceView({ eventId, period, onPick, onBack, onOpenEvent, onWide
     .sort((a, b) => b.n - a.n);
 
   const startThreadQuiz = async () => {
+    if (!requireQuizAccess()) return;
     setQuizState('loading');
     try {
       const quiz = await api.createQuiz({
@@ -132,6 +135,7 @@ export function TraceView({ eventId, period, onPick, onBack, onOpenEvent, onWide
       onQuiz(quiz);
     } catch (err) {
       setQuizState(errorMessage(err));
+      onQuizError(err);
     }
   };
 

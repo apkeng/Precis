@@ -30,6 +30,33 @@ export interface Article {
   eventTitle: string | null;
 }
 
+export type SubscriberStatus = 'new' | 'payment_pending' | 'active' | 'expired';
+
+export interface Subscriber {
+  uid: string;
+  email: string;
+  name: string | null;
+  /** Reference the reader puts in the UPI payment note. */
+  ref: string;
+  status: SubscriberStatus;
+  createdAt: string;
+  paymentConfirmedAt: string | null;
+  paymentEmailSentAt: string | null;
+  activatedAt: string | null;
+  activatedBy: string | null;
+  /** Last day (inclusive) of access, YYYY-MM-DD. */
+  accessUntil: string | null;
+  loginEmailSentAt: string | null;
+}
+
+export interface SubscriberCounts {
+  accounts: number;
+  /** Readers who pressed Confirm payment at least once. */
+  paymentConfirmed: number;
+  awaitingActivation: number;
+  active: number;
+}
+
 export function adminApi(baseUrl: string, idToken: () => Promise<string>) {
   const base = baseUrl.replace(/\/+$/, '');
   const call = async <T>(path: string, init?: RequestInit) =>
@@ -42,6 +69,13 @@ export function adminApi(baseUrl: string, idToken: () => Promise<string>) {
     me: () => call<{ email: string }>('/admin/me'),
     editions: () => call<{ editions: Edition[]; papers: string[] }>('/admin/editions'),
     articles: (id: string) => call<{ articles: Article[] }>(`/admin/editions/${encodeURIComponent(id)}/articles`),
+    subscribers: () => call<{ counts: SubscriberCounts; subscribers: Subscriber[] }>('/admin/subscribers'),
+    /** Add `days` of access (0 only resends) and email the reader a sign-in link. */
+    sendLoginEmail: (uid: string, days: number) =>
+      call<Subscriber>(`/admin/subscribers/${encodeURIComponent(uid)}/login-email`, {
+        method: 'POST',
+        body: JSON.stringify({ days }),
+      }),
     upload(file: File, paper: string, date: string) {
       const form = new FormData();
       form.append('file', file);

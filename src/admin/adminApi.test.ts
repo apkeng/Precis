@@ -34,4 +34,18 @@ describe('adminApi', () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ detail }), { status: 403 })));
     await expect(adminApi('http://api.test', async () => 't').me()).rejects.toEqual(new ApiError(403, detail));
   });
+
+  it('lists subscribers and sends a login email with the days to grant', async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    const api = adminApi('http://api.test', async () => 't');
+    await api.subscribers();
+    await api.sendLoginEmail('uid/1', 30);
+    expect(fetch.mock.calls[0][0]).toBe('http://api.test/admin/subscribers');
+    const [url, init] = fetch.mock.calls[1];
+    expect(url).toBe('http://api.test/admin/subscribers/uid%2F1/login-email');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ days: 30 });
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+  });
 });

@@ -1725,3 +1725,177 @@ p {
     position: static;
   }
 }
+
+/* --- Quiz sign-in and subscription ------------------------------------------ */
+
+.reader-user {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--muted);
+  padding-bottom: 12px;
+  margin-left: auto;
+}
+.access {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 56px 16px 64px;
+}
+.access-card {
+  max-width: 480px;
+  width: 100%;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.access-card h1 {
+  font-family: var(--hd);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 1.15;
+  margin: 0;
+}
+.access-card .note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+.access-tabs {
+  align-self: flex-start;
+}
+.access-google {
+  text-align: center;
+}
+.access-or {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.access-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.access-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.access-field .date-input {
+  width: 100%;
+}
+.access-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.access-card .btn.primary {
+  text-align: center;
+}
+.access-steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.access-sent {
+  line-height: 1.55;
+}
+.access-signout {
+  font-size: inherit;
+}
+
+/* --- Admin: subscribers ----------------------------------------------------- */
+
+.admin-tabs {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 32px 0;
+}
+.admin-subs {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.admin-stat {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-stat.lead {
+  background: var(--rose);
+  border-color: var(--rose-line);
+}
+.admin-stat-value {
+  font-family: var(--hd);
+  font-size: 32px;
+  line-height: 1.1;
+}
+.admin-stat-label {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.admin-sub {
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: start;
+}
+.admin-sub-name {
+  font-weight: 600;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.admin-sub-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.admin-sub-actions .btn {
+  text-align: center;
+}
+.admin-status.payment_pending {
+  background: var(--rose);
+}
+.admin-status.active {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.admin-status.expired {
+  background: var(--rose-soft);
+  color: var(--bad);
+}
+@media (max-width: 640px) {
+  .admin-tabs,
+  .admin-subs {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .admin-sub {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-sub-actions {
+    align-items: flex-start;
+  }
+}

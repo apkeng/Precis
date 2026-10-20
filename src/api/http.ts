@@ -44,10 +44,15 @@ export async function requestJson<T>(base: string, path: string, init?: RequestI
   return res.json() as Promise<T>;
 }
 
-/** PrecisApi backed by precis-backend at `baseUrl`. */
-export function httpApi(baseUrl: string): PrecisApi {
+/** PrecisApi backed by precis-backend at `baseUrl`. Quiz calls carry the
+ * signed-in reader's ID token from `token`, when there is one. */
+export function httpApi(baseUrl: string, token: () => Promise<string | null> = async () => null): PrecisApi {
   const base = baseUrl.replace(/\/+$/, '');
   const call = <T>(path: string, init?: RequestInit) => requestJson<T>(base, path, init);
+  const signedCall = async <T>(path: string, init?: RequestInit) => {
+    const t = await token();
+    return call<T>(path, t ? { ...init, headers: { Authorization: `Bearer ${t}` } } : init);
+  };
 
   const range = (p: Period) => `from=${p.from}&to=${p.to}`;
   const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
@@ -64,8 +69,8 @@ export function httpApi(baseUrl: string): PrecisApi {
     ask: (id, question, period) =>
       call<AskAnswer>(`/events/${encodeURIComponent(id)}/ask`, post({ question, ...period })),
     trace: (id, period) => call<Trace>(`/events/${encodeURIComponent(id)}/trace?${range(period)}`),
-    eventQuiz: (id) => call<Quiz>(`/events/${encodeURIComponent(id)}/quiz`),
-    createQuiz: (request: QuizRequest) => call<Quiz>('/quizzes', post(request)),
+    eventQuiz: (id) => signedCall<Quiz>(`/events/${encodeURIComponent(id)}/quiz`),
+    createQuiz: (request: QuizRequest) => signedCall<Quiz>('/quizzes', post(request)),
     stats: () => call<IndexStats>('/stats'),
   };
 }

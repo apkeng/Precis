@@ -4,11 +4,13 @@ import { fmtDate, today } from '../lib/dates';
 import { errorMessage, useAsync } from '../lib/useAsync';
 import { adminApi, type AdminApi, type Article, type ArticleStatus, type Edition } from './adminApi';
 import { ADMIN_DOMAIN, signIn, signOut, watchUser, type User } from './firebase';
+import { Subscribers } from './Subscribers';
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined;
 const POLL_MS = 5000;
 
-/** /admin — newspaper ingestion, for signed-in internal users only. */
+/** /admin — newspaper ingestion and quiz subscribers, for signed-in
+ * internal users only. */
 export default function AdminApp() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -35,7 +37,7 @@ function Shell({ email, children }: { email?: string; children: React.ReactNode 
             <a href="/" className="brand-name" style={{ color: 'var(--ink)', textDecoration: 'none' }}>
               Précis
             </a>
-            <div className="eyebrow">Admin · Newspaper ingestion</div>
+            <div className="eyebrow">Admin</div>
           </div>
           <div className="admin-user">
             {email && (
@@ -155,8 +157,33 @@ function SignedInArea() {
   }
   return (
     <Shell email={email}>
-      <Ingest api={api} />
+      <AdminTabs api={api} />
     </Shell>
+  );
+}
+
+type Tab = 'ingest' | 'subscribers';
+
+function AdminTabs({ api }: { api: AdminApi }) {
+  const [tab, setTab] = useState<Tab>(() => (window.location.hash === '#subscribers' ? 'subscribers' : 'ingest'));
+  const pick = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, '', t === 'subscribers' ? '#subscribers' : window.location.pathname);
+  };
+  return (
+    <>
+      <div className="admin-tabs">
+        <div className="segmented" style={{ display: 'inline-flex' }}>
+          <button className={tab === 'ingest' ? 'on' : ''} onClick={() => pick('ingest')}>
+            Newspaper ingestion
+          </button>
+          <button className={tab === 'subscribers' ? 'on' : ''} onClick={() => pick('subscribers')}>
+            Quiz subscribers
+          </button>
+        </div>
+      </div>
+      {tab === 'ingest' ? <Ingest api={api} /> : <Subscribers api={api} />}
+    </>
   );
 }
 

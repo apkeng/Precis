@@ -92,4 +92,16 @@ describe('httpApi', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual(req);
   });
+
+  it('sends the reader token with quiz calls only, and none when signed out', async () => {
+    const fetch = stubFetch({ questions: [], requested: 3 });
+    let token: string | null = 'reader-token';
+    const api = httpApi('http://api.test', async () => token);
+    await api.eventQuiz('e1');
+    await api.getEvent('e1');
+    token = null;
+    await api.eventQuiz('e1');
+    const auth = fetch.mock.calls.map((c) => new Headers(c[1]?.headers).get('Authorization'));
+    expect(auth).toEqual(['Bearer reader-token', null, null]);
+  });
 });

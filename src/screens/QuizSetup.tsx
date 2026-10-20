@@ -19,12 +19,13 @@ interface Props {
   settings: QuizSettings;
   setSettings: (s: QuizSettings) => void;
   onStart: (quiz: Quiz) => void;
+  onQuizError: (err: unknown) => void;
 }
 
 const LENGTHS = [5, 10, 20];
 const STEPS = ['Retrieving clippings in range', 'Drafting questions with the model', 'Verifying answers against sources'];
 
-export function QuizSetup({ period, events, selected, setSelected, settings, setSettings, onStart }: Props) {
+export function QuizSetup({ period, events, selected, setSelected, settings, setSettings, onStart, onQuizError }: Props) {
   const [step, setStep] = useState<number | null>(null); // generation progress, null when idle
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
@@ -65,6 +66,7 @@ export function QuizSetup({ period, events, selected, setSelected, settings, set
       }
     } catch (err) {
       setError(errorMessage(err));
+      onQuizError(err);
     } finally {
       timers.current.forEach(clearTimeout);
       setStep(null);
