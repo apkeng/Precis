@@ -178,19 +178,6 @@ export const mockApi: PrecisApi = {
     });
   },
 
-  ask(id, question) {
-    return delay(() => {
-      const e = find(id);
-      const sources = SOURCES.get(id)!;
-      return {
-        question,
-        answer: `From the clippings: ${e.why} The sources in this period don’t go further than this; widen the date range to retrieve earlier coverage.`,
-        foundInSources: true,
-        sources: sources.map((s) => ({ n: s.n, paper: s.paper, date: s.date, title: s.title })),
-      };
-    }, 600);
-  },
-
   trace: (id, period) => delay(() => trace(id, period)),
 
   eventQuiz(id) {

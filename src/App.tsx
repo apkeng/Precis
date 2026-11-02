@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { api, referenceDate, usingSampleData } from './api';
-import type { AskAnswer, Period, Quiz } from './api';
+import type { Period, Quiz } from './api';
 import { ApiError } from './api/http';
 import { signOut } from './auth/reader';
 import { useAccount } from './auth/useAccount';
@@ -42,7 +42,6 @@ export default function App() {
     difficulty: 'Mixed',
   });
   const [run, setRun] = useState<QuizState | null>(null);
-  const [asks, setAsks] = useState<Record<string, AskAnswer[]>>({});
 
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -158,8 +157,6 @@ export default function App() {
         <EventView
           eventId={eventId}
           period={period}
-          answers={asks[eventId] ?? []}
-          onAnswer={(a) => setAsks((s) => ({ ...s, [eventId]: [a, ...(s[eventId] ?? [])] }))}
           onBack={() => setView('explore')}
           onTrace={() => setView('trace')}
           requireQuizAccess={requireQuizAccess}

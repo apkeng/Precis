@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { api } from '../api';
-import type { AskAnswer, Period, Quiz } from '../api';
+import type { Period, Quiz } from '../api';
 import { Cited } from '../components/Cited';
 import { Tags } from '../components/Tags';
 import { fmtDate, rangeLabel } from '../lib/dates';
@@ -9,8 +9,6 @@ import { errorMessage, useAsync } from '../lib/useAsync';
 interface Props {
   eventId: string;
   period: Period;
-  answers: AskAnswer[];
-  onAnswer: (a: AskAnswer) => void;
   onBack: () => void;
   onTrace: () => void;
   onQuiz: (quiz: Quiz) => void;
@@ -27,29 +25,11 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace, onQuiz, requireQuizAccess, onQuizError }: Props) {
+export function EventView({ eventId, period, onBack, onTrace, onQuiz, requireQuizAccess, onQuizError }: Props) {
   const event = useAsync(() => api.getEvent(eventId), [eventId]);
   const [highlight, setHighlight] = useState<number | null>(null);
-  const [question, setQuestion] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [askError, setAskError] = useState<string | null>(null);
   const [practice, setPractice] = useState<'idle' | 'loading' | 'empty' | string>('idle');
   const range = rangeLabel(period.from, period.to);
-
-  const submitAsk = async () => {
-    const q = question.trim();
-    if (!q || asking) return;
-    setAsking(true);
-    setAskError(null);
-    try {
-      onAnswer(await api.ask(eventId, q, period));
-      setQuestion('');
-    } catch (err) {
-      setAskError(errorMessage(err));
-    } finally {
-      setAsking(false);
-    }
-  };
 
   const startPractice = async () => {
     if (!requireQuizAccess()) return;
@@ -117,34 +97,6 @@ export function EventView({ eventId, period, answers, onAnswer, onBack, onTrace,
               <div className="card mains">
                 <div className="meta">{e.analysis.gsPaper}</div>
                 <div className="q">“{e.analysis.mainsQuestion}”</div>
-              </div>
-            </Labelled>
-            <Labelled label="Ask the sources">
-              <div className="ask">
-                <div className="ask-box">
-                  <input
-                    value={question}
-                    onChange={(ev) => setQuestion(ev.target.value)}
-                    onKeyDown={(ev) => ev.key === 'Enter' && submitAsk()}
-                    placeholder="e.g. How does this compare with earlier rulings?"
-                    aria-label="Ask the sources"
-                  />
-                  <button onClick={submitAsk} disabled={asking}>
-                    {asking ? 'Asking…' : 'Ask'}
-                  </button>
-                </div>
-                {askError && <div className="error">{askError}</div>}
-                {answers.map((a, i) => (
-                  <div key={i} className="card answer">
-                    <div className="q">{a.question}</div>
-                    <div className="a">{a.answer}</div>
-                    {a.sources.length > 0 && (
-                      <div className="srcs">
-                        {a.sources.map((s) => `[${s.n}] ${s.paper}, ${fmtDate(s.date, true)}`).join(' · ')}
-                      </div>
-                    )}
-                  </div>
-                ))}
               </div>
             </Labelled>
           </article>

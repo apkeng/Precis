@@ -55,13 +55,6 @@ export interface EventDetail extends EventSummary {
   analysis: Analysis;
 }
 
-export interface AskAnswer {
-  question: string;
-  answer: string;
-  foundInSources: boolean;
-  sources: { n: number; paper: string; date: IsoDate; title: string }[];
-}
-
 export type RelationKind = 'direct' | 'theme';
 
 export interface RelatedEvent {
@@ -137,7 +130,6 @@ export interface IndexStats {
 export interface PrecisApi {
   listEvents(period: Period, topics: string[]): Promise<EventList>;
   getEvent(id: string): Promise<EventDetail>;
-  ask(id: string, question: string, period: Period): Promise<AskAnswer>;
   trace(id: string, period: Period): Promise<Trace>;
   eventQuiz(id: string): Promise<Quiz>;
   createQuiz(request: QuizRequest): Promise<Quiz>;

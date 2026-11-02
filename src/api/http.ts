@@ -1,6 +1,5 @@
 import { TOPIC_IDS } from '../topics';
 import type {
-  AskAnswer,
   EventDetail,
   EventList,
   IndexStats,
@@ -66,8 +65,6 @@ export function httpApi(baseUrl: string, token: () => Promise<string | null> = a
       return call<EventList>(`/events?${range(period)}${filter}`);
     },
     getEvent: (id) => call<EventDetail>(`/events/${encodeURIComponent(id)}`),
-    ask: (id, question, period) =>
-      call<AskAnswer>(`/events/${encodeURIComponent(id)}/ask`, post({ question, ...period })),
     trace: (id, period) => call<Trace>(`/events/${encodeURIComponent(id)}/trace?${range(period)}`),
     eventQuiz: (id) => signedCall<Quiz>(`/events/${encodeURIComponent(id)}/quiz`),
     createQuiz: (request: QuizRequest) => signedCall<Quiz>('/quizzes', post(request)),
