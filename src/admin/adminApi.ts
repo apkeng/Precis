@@ -76,9 +76,10 @@ export function adminApi(baseUrl: string, idToken: () => Promise<string>) {
         method: 'POST',
         body: JSON.stringify({ days }),
       }),
-    upload(file: File, paper: string, date: string) {
+    /** One PDF (text or scanned), or scanned page images in page order. */
+    upload(files: File | File[], paper: string, date: string) {
       const form = new FormData();
-      form.append('file', file);
+      for (const file of Array.isArray(files) ? files : [files]) form.append('file', file);
       form.append('paper', paper);
       form.append('date', date);
       return call<Edition>('/editions/pdf', { method: 'POST', body: form });

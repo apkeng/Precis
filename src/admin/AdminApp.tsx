@@ -247,31 +247,43 @@ function Ingest({ api }: { api: AdminApi }) {
   );
 }
 
+const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+const isImage = (f: File) => /^image\/(jpeg|png|webp|tiff)$/.test(f.type) || /\.(jpe?g|png|webp|tiff?)$/i.test(f.name);
+
 function UploadForm({ api, papers, onUploaded }: { api: AdminApi; papers: string[]; onUploaded: (e: Edition) => void }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [paper, setPaper] = useState('');
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inputKey, setInputKey] = useState(0); // remounts the file input to clear it
 
-  const pickFile = (f: File | null) => {
-    setFile(f);
-    const isPdf = f && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-    setError(f && !isPdf ? 'That isn’t a PDF.' : null);
+  const pickFiles = (picked: File[]) => {
+    // Scanned pages as images go in page order, so sort by file name (p1, p2, ... p10).
+    const fs = [...picked].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    setFiles(fs);
+    const pdfs = fs.filter(isPdf).length;
+    const images = fs.filter(isImage).length;
+    setError(
+      pdfs + images < fs.length
+        ? 'Choose a PDF or scanned page images (JPEG, PNG, WEBP, TIFF).'
+        : pdfs > 1 || (pdfs && images)
+          ? 'Choose one PDF, or several page images - not both.'
+          : null,
+    );
     // e-paper names like "th.th_international.01_10_2026.pdf" carry the date.
-    const m = f?.name.match(/(\d{2})[._-](\d{2})[._-](\d{4})/);
+    const m = fs[0]?.name.match(/(\d{2})[._-](\d{2})[._-](\d{4})/);
     if (m) setDate(`${m[3]}-${m[2]}-${m[1]}`);
   };
 
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
-    if (!file || !paper.trim() || !date || busy) return;
+    if (!files.length || !paper.trim() || !date || busy) return;
     setBusy(true);
     setError(null);
     try {
-      onUploaded(await api.upload(file, paper.trim(), date));
-      setFile(null);
+      onUploaded(await api.upload(files, paper.trim(), date));
+      setFiles([]);
       setInputKey((k) => k + 1);
     } catch (err) {
       setError(errorMessage(err));
@@ -286,17 +298,20 @@ function UploadForm({ api, papers, onUploaded }: { api: AdminApi; papers: string
       <div className="title">Upload a day’s e-paper</div>
       <div className="note">
         Every page is split into articles. News and opinion pieces are tagged with syllabus topics and filed under
-        events; the rest is skipped. An 18-page edition takes a few minutes.
+        events; the rest is skipped. An 18-page edition takes a few minutes. Scanned PDFs and photos of a printed
+        paper work too (one image per page) - they're read with OCR, which is slower.
       </div>
       <label className="admin-field">
-        <span>PDF</span>
+        <span>PDF or page scans</span>
         <input
           key={inputKey}
           type="file"
-          accept="application/pdf"
-          onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+          multiple
+          accept="application/pdf,image/jpeg,image/png,image/webp,image/tiff"
+          onChange={(e) => pickFiles(Array.from(e.target.files ?? []))}
           required
         />
+        {files.length > 1 && !error && <span className="note">{files.length} pages, in this order: {files.map((f) => f.name).join(', ')}</span>}
       </label>
       <div className="admin-row">
         <label className="admin-field" style={{ flex: '1 1 150px' }}>
@@ -321,7 +336,7 @@ function UploadForm({ api, papers, onUploaded }: { api: AdminApi; papers: string
         </label>
       </div>
       {error && <div className="error">{error}</div>}
-      <button className="btn primary" type="submit" disabled={!file || !paper.trim() || !date || busy || !!error}>
+      <button className="btn primary" type="submit" disabled={!files.length || !paper.trim() || !date || busy || !!error}>
         {busy ? 'Uploading…' : 'Upload and ingest →'}
       </button>
     </form>
