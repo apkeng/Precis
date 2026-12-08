@@ -1,4 +1,4 @@
-// The 14 syllabus topics, grouped by exam paper. Ids match the backend's
+// The 16 syllabus topics, grouped by exam paper. Ids match the backend's
 // app/topics.py.
 
 export interface Topic {
@@ -10,7 +10,8 @@ export interface Topic {
 
 export const TOPICS: Topic[] = (
   [
-    ['natintl', 'National & International Events', 'Nat. & Intl.', 'Prelims'],
+    ['natevents', 'National Events', 'National', 'Prelims'],
+    ['intlevents', 'International Events', 'International', 'Prelims'],
     ['econsoc', 'Economic & Social Development', 'Econ. & Social Dev.', 'Prelims'],
     ['ecology', 'Environmental Ecology', 'Ecology', 'Prelims'],
     ['polgov', 'Indian Polity & Governance', 'Polity & Gov.', 'Prelims'],
@@ -22,7 +23,8 @@ export const TOPICS: Topic[] = (
     ['ir', 'International Relations', 'IR', 'GS II'],
     ['economy', 'Economy', 'Economy', 'GS III'],
     ['scitech', 'Science & Tech', 'Sci. & Tech', 'GS III'],
-    ['envsec', 'Environment & Security', 'Env. & Security', 'GS III'],
+    ['env', 'Environment', 'Environment', 'GS III'],
+    ['security', 'Security', 'Security', 'GS III'],
     ['cases', 'Case Studies', 'Case Studies', 'GS IV'],
   ] as const
 ).map(([id, name, short, group]) => ({ id, name, short, group }));
