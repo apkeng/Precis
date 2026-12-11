@@ -150,13 +150,21 @@ const delay = <T>(value: () => T, ms = 120): Promise<T> =>
   );
 
 export const mockApi: PrecisApi = {
-  listEvents(period, topics) {
+  listEvents(period, topics, { q, limit, offset = 0 } = {}) {
     return delay(() => {
-      const inRange = EVENTS.filter((e) => inPeriod(e, period)).sort(newestFirst);
+      const words = (q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const inRange = EVENTS.filter((e) => inPeriod(e, period))
+        .filter((e) => words.every((w) => `${e.title} ${e.dek}`.toLowerCase().includes(w)))
+        .sort(newestFirst);
       const events = inRange.filter((e) => e.topics.some((t) => topics.includes(t))).map(summary);
       const topicCounts: Record<string, number> = {};
       for (const e of inRange) for (const t of e.topics) topicCounts[t] = (topicCounts[t] ?? 0) + 1;
-      return { events, clippingCount: events.reduce((n, e) => n + e.clippingCount, 0), topicCounts };
+      return {
+        events: events.slice(offset, limit === undefined ? undefined : offset + limit),
+        total: events.length,
+        clippingCount: events.reduce((n, e) => n + e.clippingCount, 0),
+        topicCounts,
+      };
     });
   },
 

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { api, referenceDate } from '../api';
 import type { EventSummary, Period, Quiz, RelatedEvent, RelationKind, Tone } from '../api';
 import { Tags } from '../components/Tags';
+import { Waiting } from '../components/Waiting';
 import { addDays, fmtDate, rangeLabel } from '../lib/dates';
 import { errorMessage, useAsync } from '../lib/useAsync';
 import { FORMAT_IDS, GROUPS, TOPICS, TOPICS_BY_ID, TOPIC_IDS } from '../topics';
@@ -93,7 +94,10 @@ export function TraceView({ eventId, period, onPick, onBack, onOpenEvent, onWide
         {trace.status === 'error' ? (
           <div className="notice">Couldn’t analyse this story: {trace.error}</div>
         ) : (
-          <div className="loading">Tracing the story across {range}…</div>
+          <Waiting>
+            <b>Tracing the story across {range}…</b>
+            <div>Please wait a few seconds. Long periods take longer.</div>
+          </Waiting>
         )}
       </main>
     );
@@ -451,7 +455,12 @@ function Chronology(p: ChronologyProps) {
       </div>
 
       {scope === 'all' && p.poolStatus === 'error' && <div className="notice">Couldn’t load events: {p.poolError}</div>}
-      {!loaded && p.poolStatus === 'loading' && <div className="loading">Loading events…</div>}
+      {!loaded && p.poolStatus === 'loading' && (
+        <Waiting>
+          <b>Loading events for the timeline…</b>
+          <div>Please wait a few seconds. Long periods take longer.</div>
+        </Waiting>
+      )}
       {loaded && !shown.length && (
         <div className="empty tl-empty">
           <div className="big">No events match these filters.</div>

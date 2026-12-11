@@ -20,6 +20,18 @@ export interface Account {
   days: number;
 }
 
+/** How to pay: a UPI QR code (PNG data URL) for the amount, with the
+ * reader's reference in the payment note. */
+export interface Payment {
+  upiUri: string;
+  qrPng: string;
+  upiId: string;
+  payeeName: string;
+  amountInr: number;
+  days: number;
+  ref: string;
+}
+
 export function accountApi(baseUrl: string, idToken: () => Promise<string>) {
   const base = baseUrl.replace(/\/+$/, '');
   const call = async <T>(path: string, init?: RequestInit) =>
@@ -27,6 +39,7 @@ export function accountApi(baseUrl: string, idToken: () => Promise<string>) {
 
   return {
     get: () => call<Account>('/account'),
+    payment: () => call<Payment>('/account/payment'),
     confirmPayment: () => call<Account>('/account/confirm-payment', { method: 'POST' }),
   };
 }

@@ -38,6 +38,17 @@ describe('mockApi', () => {
     expect(geo.topicCounts.const).toBe(1); // counts ignore the topic filter
   });
 
+  it('pages and searches the event list', async () => {
+    const page = await mockApi.listEvents(SEP, TOPIC_IDS, { limit: 4, offset: 8 });
+    expect(page.events).toHaveLength(3);
+    expect(page.total).toBe(11);
+    const all = await mockApi.listEvents(SEP, TOPIC_IDS);
+    const word = all.events[0].title.split(' ')[0];
+    const found = await mockApi.listEvents(SEP, TOPIC_IDS, { q: word.toUpperCase() });
+    expect(found.events.map((e) => e.id)).toContain(all.events[0].id);
+    expect((await mockApi.listEvents(SEP, TOPIC_IDS, { q: 'zzqqxx' })).total).toBe(0);
+  });
+
   it('traces related events and counts those outside the period', async () => {
     const t = await mockApi.trace('e2', SEP);
     expect(t.days).toHaveLength(30);
@@ -68,16 +79,32 @@ describe('httpApi', () => {
   }
 
   it('omits the topic filter when every topic is selected, and sends an empty one for none', async () => {
-    const fetch = stubFetch({ events: [], clippingCount: 0, topicCounts: {} });
+    const fetch = stubFetch({ events: [], total: 0, clippingCount: 0, topicCounts: {} });
     const api = httpApi('http://api.test/');
     await api.listEvents(SEP, TOPIC_IDS);
     await api.listEvents(SEP, []);
     await api.listEvents(SEP, ['geo', 'ir']);
+    await api.listEvents(SEP, TOPIC_IDS, { q: ' rbi  repo ', limit: 60, offset: 120 });
     expect(fetch.mock.calls.map((c) => c[0])).toEqual([
       'http://api.test/events?from=2026-09-01&to=2026-09-30',
       'http://api.test/events?from=2026-09-01&to=2026-09-30&topics=',
       'http://api.test/events?from=2026-09-01&to=2026-09-30&topics=geo%2Cir',
+      'http://api.test/events?from=2026-09-01&to=2026-09-30&q=rbi%20%20repo&limit=60&offset=120',
     ]);
+  });
+
+  it('reuses a recent event list, but not a failed one', async () => {
+    let fetch = stubFetch({ events: [], total: 0, clippingCount: 0, topicCounts: {} });
+    const api = httpApi('http://api.test');
+    await api.listEvents(SEP, TOPIC_IDS);
+    await api.listEvents(SEP, TOPIC_IDS);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    fetch = stubFetch({ detail: 'down' }, 500);
+    const other = { from: '2026-08-01', to: '2026-08-31' };
+    await expect(api.listEvents(other, TOPIC_IDS)).rejects.toBeInstanceOf(ApiError);
+    await expect(api.listEvents(other, TOPIC_IDS)).rejects.toBeInstanceOf(ApiError);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('posts JSON and surfaces the backend detail on errors', async () => {
@@ -93,15 +120,17 @@ describe('httpApi', () => {
     expect(JSON.parse(init.body)).toEqual(req);
   });
 
-  it('sends the reader token with quiz calls only, and none when signed out', async () => {
+  it('sends the reader token with quiz and event-reading calls, not with lists, and none when signed out', async () => {
     const fetch = stubFetch({ questions: [], requested: 3 });
     let token: string | null = 'reader-token';
     const api = httpApi('http://api.test', async () => token);
     await api.eventQuiz('e1');
     await api.getEvent('e1');
+    await api.trace('e1', SEP);
+    await api.listEvents(SEP, TOPIC_IDS);
     token = null;
     await api.eventQuiz('e1');
     const auth = fetch.mock.calls.map((c) => new Headers(c[1]?.headers).get('Authorization'));
-    expect(auth).toEqual(['Bearer reader-token', null, null]);
+    expect(auth).toEqual(['Bearer reader-token', 'Bearer reader-token', 'Bearer reader-token', null, null]);
   });
 });

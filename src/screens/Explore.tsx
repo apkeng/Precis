@@ -1,12 +1,17 @@
 import { api } from '../api';
-import type { EventList, EventSummary } from '../api';
+import type { EventSummary, Period } from '../api';
 import { Tags } from '../components/Tags';
-import { fmtDate } from '../lib/dates';
-import { useAsync, type Async } from '../lib/useAsync';
+import { Waiting } from '../components/Waiting';
+import { fmtDate, rangeLabel } from '../lib/dates';
+import { useAsync } from '../lib/useAsync';
+import type { EventSearch } from '../lib/useEventSearch';
 import { GROUPS, TOPICS, TOPIC_IDS } from '../topics';
 
 interface Props {
-  events: Async<EventList>;
+  events: EventSearch;
+  period: Period;
+  /** The keyword search applied, if any. */
+  q: string;
   selected: string[];
   setSelected: (ids: string[]) => void;
   onOpen: (id: string) => void;
@@ -15,14 +20,14 @@ interface Props {
 
 const srcLabel = (e: EventSummary) => `${e.clippingCount} clippings · ${e.paperCount} papers`;
 
-export function Explore({ events, selected, setSelected, onOpen, onQuiz }: Props) {
+export function Explore({ events, period, q, selected, setSelected, onOpen, onQuiz }: Props) {
   const list = events.data;
   const stats = useAsync(() => api.stats(), []);
   const toggle = (id: string) =>
     setSelected(selected.includes(id) ? selected.filter((t) => t !== id) : [...selected, id]);
 
   const coverage = TOPICS.filter((t) => selected.includes(t.id))
-    .map((t) => ({ ...t, count: list?.events.filter((e) => e.topics.includes(t.id)).length ?? 0 }))
+    .map((t) => ({ ...t, count: list?.topicCounts[t.id] ?? 0 }))
     .filter((c) => c.count)
     .sort((a, b) => b.count - a.count)
     .slice(0, 7);
@@ -64,9 +69,17 @@ export function Explore({ events, selected, setSelected, onOpen, onQuiz }: Props
 
       <section className="stories">
         {events.status === 'error' && <div className="notice">Couldn’t load events: {events.error}</div>}
-        {!list && events.status === 'loading' && <div className="loading">Loading coverage…</div>}
+        {events.status === 'loading' && (
+          <Waiting since={events.startedAt}>
+            <b>
+              Searching events for {rangeLabel(period.from, period.to)}
+              {q.trim() && <> matching “{q.trim()}”</>}…
+            </b>
+            <div>Please wait a few seconds. Long periods take longer to search.</div>
+          </Waiting>
+        )}
         {lead && (
-          <>
+          <div className={events.status === 'loading' ? 'stale' : undefined}>
             <article className="lead" onClick={() => onOpen(lead.id)}>
               <div className="tagrow">
                 <span className="eyebrow accent">Lead · {fmtDate(lead.date)}</span>
@@ -89,12 +102,26 @@ export function Explore({ events, selected, setSelected, onOpen, onQuiz }: Props
                 </article>
               ))}
             </div>
-          </>
+            {list && list.total > list.events.length && (
+              <div className="show-more">
+                <span className="meta">
+                  Showing {list.events.length} of {list.total} events
+                </span>
+                <button className="btn outline sm" onClick={events.more} disabled={events.loadingMore || events.status !== 'ready'}>
+                  {events.loadingMore ? 'Loading more…' : 'Show more events'}
+                </button>
+              </div>
+            )}
+          </div>
         )}
-        {list && !lead && (
+        {list && !lead && events.status !== 'loading' && (
           <div className="empty">
-            <div className="big">No coverage matches this period and topic set.</div>
-            <div className="small">Widen the date range or re-enable topics on the left.</div>
+            <div className="big">
+              No coverage matches this period{q.trim() ? `, search “${q.trim()}”` : ''} and topic set.
+            </div>
+            <div className="small">
+              Widen the date range{q.trim() ? ', clear the search' : ''} or re-enable topics on the left.
+            </div>
           </div>
         )}
       </section>
@@ -102,7 +129,7 @@ export function Explore({ events, selected, setSelected, onOpen, onQuiz }: Props
       <aside className="side">
         <div className="rose-panel">
           <div className="eyebrow rose">Revise this period</div>
-          <div className="title">Generate a quiz from {list?.events.length ?? 0} events</div>
+          <div className="title">Generate a quiz on this period</div>
           <div className="note">
             Questions are drafted only from ingested clippings in your range, each linked back to its source.
           </div>

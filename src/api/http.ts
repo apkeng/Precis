@@ -43,6 +43,8 @@ export async function requestJson<T>(base: string, path: string, init?: RequestI
   return res.json() as Promise<T>;
 }
 
+const LIST_CACHE_MS = 5 * 60_000;
+
 /** PrecisApi backed by precis-backend at `baseUrl`. Quiz calls carry the
  * signed-in reader's ID token from `token`, when there is one. */
 export function httpApi(baseUrl: string, token: () => Promise<string | null> = async () => null): PrecisApi {
@@ -56,16 +58,33 @@ export function httpApi(baseUrl: string, token: () => Promise<string | null> = a
   const range = (p: Period) => `from=${p.from}&to=${p.to}`;
   const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
 
+  // Event lists are cached for a few minutes, so going back to a period
+  // (or the chronology asking for the same one) doesn't wait on the network
+  // again. A failed request isn't kept.
+  const lists = new Map<string, { at: number; list: Promise<EventList> }>();
+
   return {
-    listEvents(period, topics) {
+    listEvents(period, topics, options = {}) {
       // All topics is the same as no filter; an empty selection must still
       // be sent, as an empty list.
       const all = TOPIC_IDS.every((t) => topics.includes(t));
-      const filter = all ? '' : `&topics=${encodeURIComponent(topics.join(','))}`;
-      return call<EventList>(`/events?${range(period)}${filter}`);
+      let path = `/events?${range(period)}`;
+      if (!all) path += `&topics=${encodeURIComponent(topics.join(','))}`;
+      const q = options.q?.trim();
+      if (q) path += `&q=${encodeURIComponent(q)}`;
+      if (options.limit !== undefined) path += `&limit=${options.limit}`;
+      if (options.offset) path += `&offset=${options.offset}`;
+
+      const hit = lists.get(path);
+      if (hit && Date.now() - hit.at < LIST_CACHE_MS) return hit.list;
+      const list = call<EventList>(path);
+      lists.set(path, { at: Date.now(), list });
+      list.catch(() => lists.get(path)?.list === list && lists.delete(path));
+      return list;
     },
-    getEvent: (id) => call<EventDetail>(`/events/${encodeURIComponent(id)}`),
-    trace: (id, period) => call<Trace>(`/events/${encodeURIComponent(id)}/trace?${range(period)}`),
+    // An event's analysis and chronology are for signed-in readers.
+    getEvent: (id) => signedCall<EventDetail>(`/events/${encodeURIComponent(id)}`),
+    trace: (id, period) => signedCall<Trace>(`/events/${encodeURIComponent(id)}/trace?${range(period)}`),
     eventQuiz: (id) => signedCall<Quiz>(`/events/${encodeURIComponent(id)}/quiz`),
     createQuiz: (request: QuizRequest) => signedCall<Quiz>('/quizzes', post(request)),
     stats: () => call<IndexStats>('/stats'),

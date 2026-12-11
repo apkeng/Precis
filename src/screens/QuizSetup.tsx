@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import type { EventList, Period, Quiz } from '../api';
+import type { Period, Quiz } from '../api';
 import { rangeLabel } from '../lib/dates';
-import { errorMessage, type Async } from '../lib/useAsync';
+import { errorMessage, useAsync } from '../lib/useAsync';
 import { DIFFICULTIES, FORMATS, TOPICS, TOPIC_IDS, type Difficulty, type QuestionFormat } from '../topics';
 
 export interface QuizSettings {
@@ -13,7 +13,6 @@ export interface QuizSettings {
 
 interface Props {
   period: Period;
-  events: Async<EventList>;
   selected: string[];
   setSelected: (ids: string[]) => void;
   settings: QuizSettings;
@@ -25,14 +24,15 @@ interface Props {
 const LENGTHS = [5, 10, 20];
 const STEPS = ['Retrieving clippings in range', 'Drafting questions with the model', 'Verifying answers against sources'];
 
-export function QuizSetup({ period, events, selected, setSelected, settings, setSettings, onStart, onQuizError }: Props) {
+export function QuizSetup({ period, selected, setSelected, settings, setSettings, onStart, onQuizError }: Props) {
   const [step, setStep] = useState<number | null>(null); // generation progress, null when idle
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const list = events.data;
-  const eventCount = list?.events.length ?? 0;
+  // Only the count is needed: ask for no events, just the total.
+  const events = useAsync(() => api.listEvents(period, selected, { limit: 0 }), [period.from, period.to, selected.join()]);
+  const eventCount = events.data?.total ?? 0;
   const generating = step !== null;
   const canGenerate = eventCount > 0 && selected.length > 0 && settings.formats.length > 0 && !generating;
 
@@ -166,7 +166,7 @@ export function QuizSetup({ period, events, selected, setSelected, settings, set
             <div className="k">events</div>
           </div>
           <div className="figure">
-            <div className="v">{list?.clippingCount ?? 0}</div>
+            <div className="v">{events.data?.clippingCount ?? 0}</div>
             <div className="k">clippings</div>
           </div>
         </div>

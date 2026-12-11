@@ -23,7 +23,10 @@ export interface EventSummary {
 }
 
 export interface EventList {
+  /** This page of matches (every match when no limit was asked for). */
   events: EventSummary[];
+  /** Matching events in all, beyond this page too. */
+  total: number;
   clippingCount: number;
   /** Events per topic across the whole period, ignoring the topic filter. */
   topicCounts: Record<string, number>;
@@ -127,8 +130,16 @@ export interface IndexStats {
   refreshedAt: string | null;
 }
 
+/** Narrowing and paging for an event list. */
+export interface ListOptions {
+  /** Words that must all appear in an event's title or summary. */
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export interface PrecisApi {
-  listEvents(period: Period, topics: string[]): Promise<EventList>;
+  listEvents(period: Period, topics: string[], options?: ListOptions): Promise<EventList>;
   getEvent(id: string): Promise<EventDetail>;
   trace(id: string, period: Period): Promise<Trace>;
   eventQuiz(id: string): Promise<Quiz>;

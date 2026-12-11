@@ -1845,3 +1845,110 @@ p {
     align-items: flex-start;
   }
 }
+
+/* Period bar search: dates + headline search, applied together. */
+.period-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.period-search .search-input {
+  width: 200px;
+}
+.period-search .btn {
+  text-align: center;
+}
+
+/* "Please wait" notice for slow requests. */
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: var(--rose);
+  color: var(--ink);
+  font-size: 14px;
+}
+.waiting-body {
+  flex: 1;
+  line-height: 1.45;
+}
+.waiting-time {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.stale {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.show-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0 4px;
+}
+
+/* Sign-in gate on event pages. */
+.read-gate .read-gate-teaser {
+  max-width: 760px;
+}
+.read-gate .access {
+  padding-top: 24px;
+}
+
+/* In-app UPI payment. */
+.pay-box {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 16px;
+  border: 1px solid var(--line-card);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.pay-qr {
+  flex: none;
+  image-rendering: pixelated;
+  border-radius: 6px;
+}
+.pay-details {
+  flex: 1;
+  min-width: 180px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+.pay-details dt {
+  color: var(--muted);
+}
+.pay-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pay-details .pay-app {
+  grid-column: 1 / -1;
+  padding-top: 4px;
+}

@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
-import { api, referenceDate, usingSampleData } from './api';
-import type { Period, Quiz } from './api';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { referenceDate, usingSampleData } from './api';
+import type { EventSummary, Period, Quiz } from './api';
 import { ApiError } from './api/http';
 import { signOut } from './auth/reader';
 import { useAccount } from './auth/useAccount';
@@ -9,13 +9,14 @@ import { EventView } from './screens/EventView';
 import { QuizAccess } from './screens/QuizAccess';
 import { QuizRun, type QuizState } from './screens/QuizRun';
 import { QuizSetup, type QuizSettings } from './screens/QuizSetup';
+import { ReadGate } from './screens/ReadGate';
 import { Results } from './screens/Results';
 import { TraceView } from './screens/TraceView';
 import { defaultPreset, presets } from './lib/presets';
-import { useAsync } from './lib/useAsync';
+import { useEventSearch } from './lib/useEventSearch';
 import { FORMAT_IDS, TOPIC_IDS } from './topics';
 
-export type View = 'explore' | 'event' | 'trace' | 'setup' | 'quiz' | 'results';
+export type View = 'explore' | 'event' | 'trace' | 'setup' | 'quiz' | 'results' | 'signin';
 
 const NAV: [label: string, views: View[]][] = [
   ['Explore', ['explore', 'event', 'trace']],
@@ -34,6 +35,11 @@ export default function App() {
   const reader = useAccount();
   const [period, setPeriodState] = useState<Period>({ from: initial.from, to: initial.to });
   const [preset, setPreset] = useState<string | null>(initial.key);
+  // The period bar's inputs; a search applies them (presets apply at once).
+  const [draft, setDraft] = useState<Period>({ from: initial.from, to: initial.to });
+  const [q, setQ] = useState('');
+  const [draftQ, setDraftQ] = useState('');
+  const [opened, setOpened] = useState<EventSummary | undefined>(undefined);
   const [selected, setSelected] = useState<string[]>(TOPIC_IDS);
   const [eventId, setEventId] = useState<string | null>(null);
   const [settings, setSettings] = useState<QuizSettings>({
@@ -49,12 +55,27 @@ export default function App() {
   }, []);
   const setPeriod = (p: Period, key: string | null = null) => {
     setPeriodState(p);
+    setDraft(p);
     setPreset(key);
+  };
+  const search = (ev: FormEvent) => {
+    ev.preventDefault();
+    const p = draft.from <= draft.to ? draft : { from: draft.to, to: draft.from };
+    if (p.from !== period.from || p.to !== period.to) setPeriod(p);
+    else setDraft(p);
+    setQ(draftQ.trim());
+    if (view !== 'explore' && view !== 'setup') setView('explore');
   };
   const openEvent = (id: string) => {
     setEventId(id);
+    setOpened(events.data?.events.find((e) => e.id === id));
     setView('event');
   };
+  // Event pages are for signed-in readers (sample data has no sign-in).
+  const canRead = usingSampleData || !!reader.user;
+  useEffect(() => {
+    if (view === 'signin' && reader.user) setView('explore');
+  }, [view, reader.user, setView]);
   /** Before drafting a quiz: true if the reader may, otherwise sends them
    * to sign in or subscribe. */
   const requireQuizAccess = () => {
@@ -74,15 +95,16 @@ export default function App() {
     setView('quiz');
   };
 
-  const events = useAsync(() => api.listEvents(period, selected), [period.from, period.to, selected.join()]);
+  const events = useEventSearch(period, selected, q);
   const list = events.data;
+  const dirty = draft.from !== period.from || draft.to !== period.to || draftQ.trim() !== q;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand">
-            <div className="brand-name">News analysis for civil service aspirants</div>
+            <div className="brand-name">Current affairs on the go</div>
           </div>
           <nav className="nav">
             {NAV.map(([label, views]) => (
@@ -103,29 +125,47 @@ export default function App() {
               </button>
             </div>
           )}
+          {reader.user === null && !usingSampleData && view !== 'signin' && (
+            <div className="reader-user">
+              <button className="btn outline sm" onClick={() => setView('signin')}>
+                Sign in
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
       <div className="periodbar">
         <div className="periodbar-inner">
           <div className="eyebrow">Period</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <form className="period-search" onSubmit={search}>
             <input
               type="date"
               className="date-input"
-              value={period.from}
-              max={period.to}
-              onChange={(e) => e.target.value && setPeriod({ ...period, from: e.target.value })}
+              aria-label="From"
+              value={draft.from}
+              onChange={(e) => e.target.value && setDraft({ ...draft, from: e.target.value })}
             />
             <span className="muted">→</span>
             <input
               type="date"
               className="date-input"
-              value={period.to}
-              min={period.from}
-              onChange={(e) => e.target.value && setPeriod({ ...period, to: e.target.value })}
+              aria-label="To"
+              value={draft.to}
+              onChange={(e) => e.target.value && setDraft({ ...draft, to: e.target.value })}
             />
-          </div>
+            <input
+              type="search"
+              className="date-input search-input"
+              placeholder="Search headlines…"
+              aria-label="Search headlines"
+              value={draftQ}
+              onChange={(e) => setDraftQ(e.target.value)}
+            />
+            <button className={'btn sm ' + (dirty ? 'primary' : 'outline')} type="submit">
+              Search
+            </button>
+          </form>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {presets(referenceDate).map((p) => (
               <button
@@ -139,7 +179,7 @@ export default function App() {
           </div>
           <div className="stats">
             {usingSampleData && <span className="sample-badge">Sample data</span>}{' '}
-            {list ? `${list.events.length} events · ${list.clippingCount} clippings` : ''}
+            {events.status === 'loading' ? 'Searching…' : list ? `${list.total} events · ${list.clippingCount} clippings` : ''}
           </div>
         </div>
       </div>
@@ -147,13 +187,24 @@ export default function App() {
       {view === 'explore' && (
         <Explore
           events={events}
+          period={period}
+          q={q}
           selected={selected}
           setSelected={setSelected}
           onOpen={openEvent}
           onQuiz={() => setView('setup')}
         />
       )}
-      {view === 'event' && eventId && (
+      {view === 'signin' && <ReadGate reader={reader} onBack={() => setView('explore')} backLabel="Back to events" />}
+      {(view === 'event' || view === 'trace') && eventId && !canRead && (
+        <ReadGate
+          reader={reader}
+          event={opened?.id === eventId ? opened : undefined}
+          onBack={() => setView('explore')}
+          backLabel="Back to events"
+        />
+      )}
+      {view === 'event' && eventId && canRead && (
         <EventView
           eventId={eventId}
           period={period}
@@ -164,7 +215,7 @@ export default function App() {
           onQuiz={startQuiz}
         />
       )}
-      {view === 'trace' && eventId && (
+      {view === 'trace' && eventId && canRead && (
         <TraceView
           eventId={eventId}
           period={period}
@@ -181,7 +232,6 @@ export default function App() {
       {view === 'setup' && reader.quizAccess && (
         <QuizSetup
           period={period}
-          events={events}
           selected={selected}
           setSelected={setSelected}
           settings={settings}

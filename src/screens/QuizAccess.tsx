@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import type { Account } from '../api/account';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Account, Payment } from '../api/account';
 import {
   authErrorMessage,
   resetPassword,
@@ -13,14 +13,29 @@ import { fmtDate } from '../lib/dates';
 import { errorMessage } from '../lib/useAsync';
 
 export const SUPPORT_EMAIL = 'support@truesight.community';
+/** The monthly price, for screens shown before the account (which carries
+ * the real one) has loaded. */
+export const PRICE_INR = 250;
 
 /** Shown in place of the quiz screens until the reader has quiz access:
- * sign in or create an account, then confirm payment. */
+ * sign in or create an account, then pay. */
 export function QuizAccess({ reader }: { reader: ReaderAccount }) {
   const { user, account, error } = reader;
   let body: React.ReactNode;
   if (user === undefined) body = <div className="loading">Checking sign-in…</div>;
-  else if (!user) body = <SignIn />;
+  else if (!user)
+    body = (
+      <SignIn
+        eyebrow="Quizzes"
+        titles={['Create an account to take quizzes', 'Sign in to take quizzes']}
+        note={
+          <>
+            Quizzes are drafted from the clippings of the period you pick, and every answer is traced to its source.
+            Quizzes cost ₹{PRICE_INR} a month.
+          </>
+        }
+      />
+    );
   else if (error)
     body = (
       <Card eyebrow="Quizzes" title="Couldn’t load your account">
@@ -56,19 +71,27 @@ function SignOutLink() {
   );
 }
 
-function SignIn() {
+interface SignInProps {
+  eyebrow: string;
+  /** Card titles for [create account, sign in]. */
+  titles: [string, string];
+  note: React.ReactNode;
+}
+
+/** Create an account or sign in: Google, or email + password. */
+export function SignIn({ eyebrow, titles, note }: SignInProps) {
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
-    setNote(null);
+    setInfo(null);
     try {
       await action();
     } catch (err) {
@@ -87,19 +110,13 @@ function SignIn() {
     if (!email.trim()) return setError('Enter your email above, then press “Forgot password?” again.');
     run(async () => {
       await resetPassword(email.trim());
-      setNote(`We’ve emailed a password reset link to ${email.trim()}.`);
+      setInfo(`We’ve emailed a password reset link to ${email.trim()}.`);
     });
   };
 
   return (
-    <Card
-      eyebrow="Quizzes"
-      title={mode === 'signup' ? 'Create an account to take quizzes' : 'Sign in to take quizzes'}
-    >
-      <div className="note">
-        Quizzes are drafted from the clippings of the period you pick, and every answer is traced to its source.
-        {mode === 'signup' && ' After you sign up, subscribe for ₹500 a month.'}
-      </div>
+    <Card eyebrow={eyebrow} title={mode === 'signup' ? titles[0] : titles[1]}>
+      <div className="note">{note}</div>
       <div className="segmented access-tabs">
         <button className={mode === 'signup' ? 'on' : ''} onClick={() => setMode('signup')} type="button">
           Create account
@@ -143,7 +160,7 @@ function SignIn() {
           />
         </label>
         {error && <div className="error">{error}</div>}
-        {note && <div className="notice">{note}</div>}
+        {info && <div className="notice">{info}</div>}
         <div className="access-actions">
           <button className="btn primary" type="submit" disabled={busy}>
             {busy ? 'Please wait…' : mode === 'signup' ? 'Create account →' : 'Sign in →'}
@@ -159,10 +176,54 @@ function SignIn() {
   );
 }
 
+/** The UPI QR code to scan, with the amount, UPI ID and reference. */
+function PayBox({ reader }: { reader: ReaderAccount }) {
+  const [payment, setPayment] = useState<Payment | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    reader.api?.payment().then(
+      (p) => live && setPayment(p),
+      (err: unknown) => live && setError(errorMessage(err)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [reader.api]);
+
+  if (error) return <div className="error">Couldn’t load the payment details: {error}</div>;
+  if (!payment) return <div className="loading">Loading the payment QR code…</div>;
+  return (
+    <div className="pay-box">
+      <img className="pay-qr" src={payment.qrPng} width={200} height={200} alt={`UPI QR code to pay ₹${payment.amountInr}`} />
+      <dl className="pay-details">
+        <dt>Amount</dt>
+        <dd>₹{payment.amountInr}</dd>
+        <dt>UPI ID</dt>
+        <dd>
+          {payment.upiId}
+          <div className="meta">{payment.payeeName}</div>
+        </dd>
+        <dt>Reference</dt>
+        <dd>
+          <b>{payment.ref}</b>
+          <div className="meta">Already in the QR code’s payment note. Add it to the note if you pay by UPI ID.</div>
+        </dd>
+        <dd className="pay-app">
+          <a className="link" href={payment.upiUri}>
+            On your phone? Open in a UPI app
+          </a>
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
 function Subscribe({ reader, account }: { reader: ReaderAccount; account: Account }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   const confirm = async () => {
     if (!reader.api) return;
@@ -185,23 +246,21 @@ function Subscribe({ reader, account }: { reader: ReaderAccount; account: Accoun
   const price = `₹${account.priceInr}`;
   if (account.status === 'payment_pending') {
     return (
-      <Card eyebrow="Payment" title="Please check your email for next steps">
+      <Card eyebrow="Payment" title="Thanks! We’re checking your payment">
         <div className="notice access-sent">
-          You would have received one from <b>{SUPPORT_EMAIL}</b>, sent to <b>{account.email}</b>. It has a UPI QR
-          code for {price}. Once we’ve matched your payment, we’ll email you again to say your access is on.
-        </div>
-        <div className="note">
-          Can’t find it? Check your spam folder. Your payment reference is <b>{account.ref}</b>.
+          We’ll match your payment (reference <b>{account.ref}</b>) and switch on your quiz access, usually within a
+          day. We’ll email <b>{account.email}</b> from {SUPPORT_EMAIL} when it’s on.
         </div>
         {error && <div className="error">{error}</div>}
         <div className="access-actions">
           <button className="btn outline" onClick={recheck} disabled={checking}>
             {checking ? 'Checking…' : 'Check my access again'}
           </button>
-          <button className="link" onClick={confirm} disabled={busy}>
-            {busy ? 'Sending…' : 'Send the email again'}
+          <button className="link" onClick={() => setShowQr(!showQr)}>
+            {showQr ? 'Hide the QR code' : 'Haven’t paid yet? Show the QR code'}
           </button>
         </div>
+        {showQr && <PayBox reader={reader} />}
         <div className="meta">
           Signed in as {account.email} · <SignOutLink />
         </div>
@@ -218,13 +277,16 @@ function Subscribe({ reader, account }: { reader: ReaderAccount; account: Accoun
         event. Pay by UPI.
       </div>
       <ol className="access-steps">
-        <li>Press <b>Confirm payment</b>. We’ll email you a UPI QR code from {SUPPORT_EMAIL}.</li>
-        <li>Scan it with any UPI app and pay {price}.</li>
-        <li>We’ll email you once your access is on, usually within a day.</li>
+        <li>Scan the QR code below with any UPI app (GPay, PhonePe, Paytm, your bank’s app) and pay {price}.</li>
+        <li>
+          Press <b>I’ve paid</b>.
+        </li>
+        <li>We check the payment and switch on your access, usually within a day. We’ll email you when it’s on.</li>
       </ol>
+      <PayBox reader={reader} />
       {error && <div className="error">{error}</div>}
       <button className="btn primary" onClick={confirm} disabled={busy}>
-        {busy ? 'Sending…' : `Confirm payment · ${price}`}
+        {busy ? 'Saving…' : `I’ve paid ${price}`}
       </button>
       <div className="meta">
         Signed in as {account.email} · <SignOutLink />
