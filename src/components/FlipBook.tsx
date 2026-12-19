@@ -36,9 +36,6 @@ interface Props {
   double: boolean;
   width: number;
   height: number;
-  /** What lies beside the closed paper: left of the front page, right of the back page. */
-  before?: ReactNode;
-  after?: ReactNode;
 }
 
 /** A sheet turning between positions a < b: p = 0 shows a, p = 1 shows b. */
@@ -59,12 +56,15 @@ interface Drag {
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-export function FlipBook({ ref, count, page, setPage, renderPage, double, width: W, height: H, before, after }: Props) {
+export function FlipBook({ ref, count, page, setPage, renderPage, double, width: W, height: H }: Props) {
   // A position is an open spread (double) or a single page.
   const posOf = (pg: number) => (double ? Math.ceil(pg / 2) : pg);
   const pageAt = (pos: number) => (double ? Math.max(0, pos * 2 - 1) : pos);
   const last = posOf(count - 1);
   const pos = Math.min(posOf(page), last);
+
+  // Closed, only half the spread is there: shift it to the middle.
+  const shiftOf = (at: number) => (!double ? 0 : at === 0 ? -W / 2 : at === last && count % 2 === 0 ? W / 2 : 0);
 
   const [turn, setTurn] = useState<Turn | null>(null);
   const turnRef = useRef<Turn | null>(null);
@@ -77,11 +77,25 @@ export function FlipBook({ ref, count, page, setPage, renderPage, double, width:
   const drag = useRef<Drag | null>(null);
   const swallowClick = useRef(false);
 
+  const slide = (x: number) => {
+    if (root.current) root.current.style.transform = x ? `translateX(${x}px)` : '';
+  };
+  const resting = shiftOf(pos);
+  useLayoutEffect(() => {
+    if (!turn) slide(resting);
+  }, [turn, resting]);
+  const shifts = useRef([0, 0]);
+  shifts.current = turn ? [shiftOf(turn.a), shiftOf(turn.b)] : [resting, resting];
+
   const paint = useCallback(
     (v: number) => {
       p.current = v;
       const el = root.current;
       if (!el) return;
+      // Holds still for a peek, or the page would slip from under the pointer.
+      const k = Math.max(0, Math.min(1, (v - 0.1) / 0.8));
+      const [from, to] = shifts.current;
+      slide(from + (to - from) * k * k * (3 - 2 * k));
       const bend = BEND * Math.sin(Math.PI * v);
       const base = -180 * v + bend / 2;
       const each = bend / (STRIPS - 1);
@@ -224,11 +238,11 @@ export function FlipBook({ ref, count, page, setPage, renderPage, double, width:
   };
 
   // --- Rendering --------------------------------------------------------------
-  const flat = (i: number, side: 'left' | 'right', slot?: ReactNode) => {
+  const flat = (i: number, side: 'left' | 'right') => {
     const exists = i >= 0 && i < count;
     return (
       <div className={`leaf-flat ${side}${exists ? '' : ' bare'}`} style={{ width: W, height: H }}>
-        {exists ? renderPage(i) : slot}
+        {exists && renderPage(i)}
         {turn && exists && <span className={`cast ${side}`} />}
       </div>
     );
@@ -286,8 +300,8 @@ export function FlipBook({ ref, count, page, setPage, renderPage, double, width:
         ev.stopPropagation();
       }}
     >
-      {double && flat(leftPos * 2 - 1, 'left', before)}
-      {double ? flat(rightPos * 2, 'right', after) : flat(rightPos, 'right')}
+      {double && flat(leftPos * 2 - 1, 'left')}
+      {double ? flat(rightPos * 2, 'right') : flat(rightPos, 'right')}
       {turn && (
         <div className="leaf-turn" style={{ left: double ? W : 0, width: W, height: H }} aria-hidden inert>
           {strip(0, turn)}

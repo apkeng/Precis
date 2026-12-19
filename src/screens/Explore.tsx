@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { api } from '../api';
 import type { EventSummary, Period } from '../api';
 import { ClipButton } from '../components/ClipButton';
@@ -6,7 +7,7 @@ import { Tags } from '../components/Tags';
 import { Waiting } from '../components/Waiting';
 import { fmtDate, rangeLabel } from '../lib/dates';
 import { useAsync } from '../lib/useAsync';
-import type { EventSearch } from '../lib/useEventSearch';
+import { PAGE_SIZE, type EventSearch } from '../lib/useEventSearch';
 import { GROUPS, TOPICS, TOPIC_IDS } from '../topics';
 
 interface Props {
@@ -32,7 +33,14 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
     .sort((a, b) => b.count - a.count)
     .slice(0, 7);
   const maxCount = Math.max(1, ...coverage.map((c) => c.count));
-  const [lead, ...rest] = list?.events ?? [];
+  // The flip view may have loaded the whole period; a list that long is slow
+  // to draw, so it still grows a step at a time.
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const [lead, ...rest] = list?.events.slice(0, shown) ?? [];
+  const showMore = () => {
+    if (list && list.events.length < shown + PAGE_SIZE) events.more();
+    setShown(shown + PAGE_SIZE);
+  };
 
   return (
     <main className="explore">
@@ -86,12 +94,12 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
                 </article>
               ))}
             </div>
-            {list && list.total > list.events.length && (
+            {list && list.total > rest.length + 1 && (
               <div className="show-more">
                 <span className="meta">
-                  Showing {list.events.length} of {list.total} events
+                  {events.moreError && 'Couldn’t load more. '}Showing {rest.length + 1} of {list.total} events
                 </span>
-                <button className="btn outline sm" onClick={events.more} disabled={events.loadingMore || events.status !== 'ready'}>
+                <button className="btn outline sm" onClick={events.moreError ? events.more : showMore} disabled={events.loadingMore || events.status !== 'ready'}>
                   {events.loadingMore ? 'Loading more…' : 'Show more events'}
                 </button>
               </div>

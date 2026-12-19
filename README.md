@@ -14,7 +14,7 @@ Claude).
 
 | Screen | What it does |
 |---|---|
-| **Read** | The period's events as a newspaper whose pages turn (drag, arrow keys or tabs), laid out by desk with a drawn scene per story; or as a filterable list. Period presets, the 16 topics and headline search |
+| **Read** | Every event of the period as a newspaper whose pages turn (drag, arrow keys or tabs), laid out by desk with a drawn scene per story; or as a filterable list. Period presets, the 16 topics and headline search |
 | **My clippings** | Stories the reader cut out, with notes. Needs a sign-in; saved to the account on the backend (`/account/clippings`), so they follow the reader to any browser. Changes made offline are sent later (`src/lib/clipStore.ts`) |
 | **Event** | Analysis with clickable `[n]` citations that highlight the source clipping, Prelims facts, a Mains question, a timeline, "Ask the sources" and a short practice quiz |
 | **Story analysis** | Day-by-day coverage of the story and its related events, how they connect (direct link or shared theme), events outside the period, how each paper framed it, syllabus threads and a thread quiz |

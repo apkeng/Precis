@@ -273,6 +273,7 @@ export default function App() {
       {view === 'clips' && uid && <Clippings onOpen={openEvent} onRead={() => setView('explore')} />}
       {view === 'explore' && mode === 'list' && (
         <Explore
+          key={edition}
           events={events}
           period={period}
           q={q}

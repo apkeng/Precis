@@ -2,7 +2,6 @@
 // pages of one to three stories, and a back page.
 
 import type { EventSummary } from '../api';
-import { PAGE_SIZE } from './useEventSearch';
 
 export const DESKS = [
   'Nation',
@@ -50,17 +49,16 @@ export type PageDef =
   | { kind: 'coverage' }
   | { kind: 'back' };
 
-export function buildEdition(events: EventSummary[]): PageDef[] {
+/** Every event given, each once. While more are `stillComing` there's only
+ * the front page: the rest would be laid out again when they arrive. */
+export function buildEdition(events: EventSummary[], stillComing = false): PageDef[] {
   if (!events.length) return [];
+  if (stillComing) return [{ kind: 'front', events: events.slice(0, 3) }];
   const pages: PageDef[] = [{ kind: 'front', events: events.slice(0, 3) }, { kind: 'index' }];
-  // Each batch fetched is laid out on its own, so loading more only ever
-  // adds pages: the ones already read don't move.
-  for (let at = 0; at < events.length; at += PAGE_SIZE) {
-    const batch = events.slice(at || 3, at + PAGE_SIZE);
-    for (const desk of DESKS) {
-      const list = batch.filter((e) => deskOf(e) === desk);
-      for (let i = 0; i < list.length; i += 3) pages.push({ kind: 'stories', desk, events: list.slice(i, i + 3) });
-    }
+  const inside = events.slice(3);
+  for (const desk of DESKS) {
+    const list = inside.filter((e) => deskOf(e) === desk);
+    for (let i = 0; i < list.length; i += 3) pages.push({ kind: 'stories', desk, events: list.slice(i, i + 3) });
   }
   // A folded paper has an even number of pages.
   if (pages.length % 2 === 0) pages.push({ kind: 'coverage' });

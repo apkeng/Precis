@@ -1,15 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { usingSampleData } from '../api';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { EventSummary, Period } from '../api';
 import { ClipButton } from '../components/ClipButton';
 import { FlipBook, STRIPS, type FlipHandle } from '../components/FlipBook';
 import { Plate } from '../components/Plate';
 import { Waiting } from '../components/Waiting';
-import { addDays, fmtDate, rangeLabel, today } from '../lib/dates';
+import { fmtDate, rangeLabel } from '../lib/dates';
 import { buildEdition, deskStarts, type PageDef } from '../lib/edition';
-import { streak, useLibrary } from '../lib/library';
+import { useLibrary } from '../lib/library';
 import { arrangePlates } from '../lib/plates';
-import { PAGE_SIZE, type EventSearch } from '../lib/useEventSearch';
+import type { EventSearch } from '../lib/useEventSearch';
 import { TOPICS } from '../topics';
 
 interface Props {
@@ -58,11 +57,17 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
   const { box, double, width, height } = usePageSize();
   const book = useRef<FlipHandle>(null);
   const lib = useLibrary();
+  // The paper prints the whole period: fetch whatever the search left out.
+  const { hasMore, loadingMore, moreError, rest: fetchRest } = events;
+  useEffect(() => {
+    if (hasMore && !loadingMore && !moreError) fetchRest();
+  }, [hasMore, loadingMore, moreError, fetchRest]);
+  const partial = !!list && list.events.length < list.total;
   const pages = useMemo(() => {
-    const laid = buildEdition(list?.events ?? []);
+    const laid = buildEdition(list?.events ?? [], partial);
     arrangePlates(laid);
     return laid;
-  }, [list]);
+  }, [list, partial]);
   const starts = useMemo(() => deskStarts(pages), [pages]);
   const range = rangeLabel(period.from, period.to);
   const read = new Set(lib.read);
@@ -153,7 +158,7 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
         const [lead, ...rest] = p.events;
         return (
           <>
-            <div className="nameplate">Current affairs on the go</div>
+            <h1 className="nameplate">Current affairs on the go</h1>
             <div className="dateline">
               <span>{range}</span>
               <span>
@@ -206,38 +211,29 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
           <div className="backpage">
             <h2 className="page-title">The back-page quiz</h2>
             <p className="dek">
-              You’ve read {readCount} of the {all.length} stories printed here. See how much of it stuck: every question
+              You’ve read {readCount} of the {all.length} stories from {range}. See how much of it stuck: every question
               is drafted from these clippings and traced to its source.
             </p>
             <button className="btn primary" onClick={onQuiz}>
               Set up my quiz
             </button>
-            {events.hasMore && (
-              <div className="more-pages">
-                <p>
-                  {(list?.total ?? 0) - all.length} more stories from {range} haven’t been printed yet.
-                </p>
-                <button className="btn outline" onClick={events.more} disabled={events.loadingMore}>
-                  {events.loadingMore
-                    ? 'Printing more pages…'
-                    : `Print the next ${Math.min(PAGE_SIZE, (list?.total ?? 0) - all.length)}`}
-                </button>
-              </div>
-            )}
           </div>
         );
     }
   };
 
+  const nameOf = (i: number) => {
+    const p = pages[i];
+    return p?.kind === 'stories' ? p.desk : p?.kind === 'back' ? 'Back page' : 'Current affairs on the go';
+  };
   const renderPage = (i: number) => {
     const p = pages[i];
     if (!p) return <div className="sheet blank" />;
-    const name = p.kind === 'stories' ? p.desk : p.kind === 'back' ? 'Back page' : 'Current affairs on the go';
     return (
       <div className={'sheet page-' + p.kind}>
         {p.kind !== 'front' && (
           <div className="running-head">
-            <span>{name}</span>
+            <span>{nameOf(i)}</span>
             <span>{i + 1}</span>
           </div>
         )}
@@ -245,35 +241,6 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
       </div>
     );
   };
-
-  const desk = (
-    <div className="beside">
-      <h1>Pick up the paper</h1>
-      <p>
-        {list?.total ?? 0} {usingSampleData && 'sample '}event{list?.total === 1 ? '' : 's'} from {range}, laid out by desk. Turn the
-        page, or pull its edge across.
-      </p>
-      <ReadingWeek days={lib.days} />
-      <div className="beside-actions">
-        <button className="btn primary" onClick={() => book.current?.next()}>
-          Open the paper
-        </button>
-      </div>
-    </div>
-  );
-  const closed = (
-    <div className="beside end">
-      <h2>That’s the edition</h2>
-      <p>
-        {readCount} of {all.length} stories read, {lib.clips.length} clipped.
-      </p>
-      <div className="beside-actions">
-        <button className="btn dark" onClick={() => book.current?.goTo(0)}>
-          Back to the front page
-        </button>
-      </div>
-    </div>
-  );
 
   return (
     <main className="paper">
@@ -310,30 +277,41 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
                 double={double}
                 width={width}
                 height={height}
-                before={desk}
-                after={closed}
               />
-              <div className="turner">
-                <button className="btn outline" onClick={() => book.current?.prev()} disabled={open === 0}>
-                  ← Turn back
-                </button>
-                <div className="turner-mid">
-                  <span aria-live="polite">
-                    {showing.length > 1 ? 'Pages' : 'Page'} {pageNo} of {pages.length}
-                  </span>
-                  <span className="turner-track">
-                    <span style={{ width: `${((showing[showing.length - 1] + 1) / pages.length) * 100}%` }} />
-                  </span>
+              {partial ? (
+                <div className="turner printing" role="status">
+                  {moreError ? (
+                    <>
+                      <span>Couldn’t load the other {list.total - 3} stories.</span>
+                      <button className="btn outline" onClick={fetchRest}>
+                        Try again
+                      </button>
+                    </>
+                  ) : (
+                    <span>Printing all {list.total} stories from {range}…</span>
+                  )}
                 </div>
-                <button
-                  className="btn dark"
-                  onClick={() => book.current?.next()}
-                  disabled={showing.includes(pages.length - 1)}
-                >
-                  Turn page →
-                </button>
-              </div>
-              {!double && desk}
+              ) : (
+                <div className="turner">
+                  <button className="btn outline" onClick={() => book.current?.prev()} disabled={open === 0}>
+                    ← Turn back
+                  </button>
+                  <PageSlider
+                    count={pages.length}
+                    page={showing[showing.length - 1]}
+                    label={`${showing.length > 1 ? 'Pages' : 'Page'} ${pageNo} of ${pages.length}`}
+                    nameOf={nameOf}
+                    goTo={(n) => book.current?.goTo(n)}
+                  />
+                  <button
+                    className="btn dark"
+                    onClick={() => book.current?.next()}
+                    disabled={showing.includes(pages.length - 1)}
+                  >
+                    Turn page →
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {list && !all.length && events.status === 'ready' && (
@@ -367,28 +345,43 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
   );
 }
 
-/** The last seven days, marked where a story was read. */
-function ReadingWeek({ days }: { days: string[] }) {
-  const t = today();
-  const n = streak(days);
+/** Where the open page is in the paper, and a way to jump: the paper turns
+ * once the slider is let go. */
+function PageSlider({
+  count,
+  page,
+  label,
+  nameOf,
+  goTo,
+}: {
+  count: number;
+  page: number;
+  label: string;
+  nameOf: (page: number) => string;
+  goTo: (page: number) => void;
+}) {
+  const [aim, setAim] = useState<number | null>(null);
+  const at = aim ?? page;
+  const land = () => {
+    if (aim !== null && aim !== page) goTo(aim);
+    setAim(null);
+  };
   return (
-    <div className="week">
-      <div className="week-days">
-        {[-6, -5, -4, -3, -2, -1, 0].map((k) => {
-          const d = addDays(t, k);
-          const on = days.includes(d);
-          return (
-            <div key={d} className={(on ? 'on' : '') + (k ? '' : ' today')} title={`${fmtDate(d)}: ${on ? 'read' : 'nothing read'}`}>
-              <span>{new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-              <b>{Number(d.slice(8))}</b>
-            </div>
-          );
-        })}
-      </div>
-      <p>
-        {n > 1 ? `${n} days in a row. ` : ''}
-        {days.includes(t) ? 'Today is marked as read.' : 'Read one story to mark today.'}
-      </p>
+    <div className="turner-mid">
+      <span aria-live="polite">{aim === null ? label : `Page ${aim + 1}: ${aim ? nameOf(aim) : 'Front page'}`}</span>
+      <input
+        type="range"
+        aria-label="Go to page"
+        aria-valuetext={`Page ${at + 1} of ${count}`}
+        min={0}
+        max={count - 1}
+        value={at}
+        style={{ '--at': `${(at / Math.max(1, count - 1)) * 100}%` } as CSSProperties}
+        onChange={(e) => setAim(Number(e.target.value))}
+        onPointerUp={land}
+        onKeyUp={land}
+        onBlur={land}
+      />
     </div>
   );
 }
