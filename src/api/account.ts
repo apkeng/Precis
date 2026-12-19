@@ -1,6 +1,7 @@
 // The reader's account and paid quiz access, on precis-backend. Every call
 // carries the signed-in reader's Firebase ID token.
 
+import type { Clip } from '../lib/clipStore';
 import { requestJson } from './http';
 
 export type AccountStatus = 'new' | 'payment_pending' | 'active' | 'expired';
@@ -41,6 +42,16 @@ export function accountApi(baseUrl: string, idToken: () => Promise<string>) {
     get: () => call<Account>('/account'),
     payment: () => call<Payment>('/account/payment'),
     confirmPayment: () => call<Account>('/account/confirm-payment', { method: 'POST' }),
+    clippings: async () => (await call<{ clippings: Clip[] }>('/account/clippings')).clippings,
+    // keepalive: a change made just before the tab closes still gets there.
+    saveClipping: (eventId: string, note?: string) =>
+      call<Clip>(`/account/clippings/${encodeURIComponent(eventId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ note }),
+        keepalive: true,
+      }),
+    removeClipping: (eventId: string) =>
+      call<unknown>(`/account/clippings/${encodeURIComponent(eventId)}`, { method: 'DELETE', keepalive: true }),
   };
 }
 

@@ -1,5 +1,7 @@
 import { api } from '../api';
 import type { EventSummary, Period } from '../api';
+import { ClipButton } from '../components/ClipButton';
+import { Plate } from '../components/Plate';
 import { Tags } from '../components/Tags';
 import { Waiting } from '../components/Waiting';
 import { fmtDate, rangeLabel } from '../lib/dates';
@@ -23,8 +25,6 @@ const srcLabel = (e: EventSummary) => `${e.clippingCount} clippings · ${e.paper
 export function Explore({ events, period, q, selected, setSelected, onOpen, onQuiz }: Props) {
   const list = events.data;
   const stats = useAsync(() => api.stats(), []);
-  const toggle = (id: string) =>
-    setSelected(selected.includes(id) ? selected.filter((t) => t !== id) : [...selected, id]);
 
   const coverage = TOPICS.filter((t) => selected.includes(t.id))
     .map((t) => ({ ...t, count: list?.topicCounts[t.id] ?? 0 }))
@@ -36,36 +36,7 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
 
   return (
     <main className="explore">
-      <aside className="topics-rail">
-        <div className="rail-head">
-          <div className="eyebrow">Topics</div>
-          <div className="rail-links">
-            <button className="link" onClick={() => setSelected(TOPIC_IDS)}>
-              All
-            </button>
-            <button className="link" onClick={() => setSelected([])}>
-              None
-            </button>
-          </div>
-        </div>
-        {GROUPS.map(([group, label]) => (
-          <div key={group} className="topic-group">
-            <div className="topic-group-name">{label}</div>
-            {TOPICS.filter((t) => t.group === group).map((t) => (
-              <button
-                key={t.id}
-                className={'topic-toggle' + (selected.includes(t.id) ? ' on' : '')}
-                aria-pressed={selected.includes(t.id)}
-                onClick={() => toggle(t.id)}
-              >
-                <span className="box" />
-                <span className="name">{t.name}</span>
-                <span className="count">{list?.topicCounts[t.id] ?? 0}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </aside>
+      <TopicsRail selected={selected} setSelected={setSelected} counts={list?.topicCounts} />
 
       <section className="stories">
         {events.status === 'error' && <div className="notice">Couldn’t load events: {events.error}</div>}
@@ -81,13 +52,21 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
         {lead && (
           <div className={events.status === 'loading' ? 'stale' : undefined}>
             <article className="lead" onClick={() => onOpen(lead.id)}>
+              <div className="lead-plate">
+                <Plate event={lead} />
+              </div>
               <div className="tagrow">
                 <span className="eyebrow accent">Lead · {fmtDate(lead.date)}</span>
                 <Tags topics={lead.topics} large />
               </div>
-              <h1>{lead.title}</h1>
+              <h1 className="hl">
+                <button>{lead.title}</button>
+              </h1>
               <p className="dek">{lead.dek}</p>
-              <div className="meta">{srcLabel(lead)}</div>
+              <div className="story-foot">
+                <span>{srcLabel(lead)}</span>
+                <ClipButton event={lead} />
+              </div>
             </article>
             <div className="story-grid">
               {rest.map((e) => (
@@ -96,9 +75,14 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
                     <span className="meta">{fmtDate(e.date)}</span>
                     <Tags topics={e.topics} />
                   </div>
-                  <h3>{e.title}</h3>
+                  <h3 className="hl">
+                    <button>{e.title}</button>
+                  </h3>
                   <p>{e.dek}</p>
-                  <div className="meta">{srcLabel(e)}</div>
+                  <div className="story-foot">
+                    <span>{srcLabel(e)}</span>
+                    <ClipButton event={e} />
+                  </div>
                 </article>
               ))}
             </div>
@@ -166,4 +150,50 @@ export function Explore({ events, period, q, selected, setSelected, onOpen, onQu
 function refreshedLabel(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/** The syllabus topics as switches, with how many events each has. */
+export function TopicsRail({
+  selected,
+  setSelected,
+  counts,
+}: {
+  selected: string[];
+  setSelected: (ids: string[]) => void;
+  counts?: Record<string, number>;
+}) {
+  const toggle = (id: string) =>
+    setSelected(selected.includes(id) ? selected.filter((t) => t !== id) : [...selected, id]);
+  return (
+    <aside className="topics-rail">
+      <div className="rail-head">
+        <div className="eyebrow">Topics</div>
+        <div className="rail-links">
+          <button className="link" onClick={() => setSelected(TOPIC_IDS)}>
+            All
+          </button>
+          <button className="link" onClick={() => setSelected([])}>
+            None
+          </button>
+        </div>
+      </div>
+      {GROUPS.map(([group, label]) => (
+        <div key={group} className="topic-group">
+          <div className="topic-group-name">{label}</div>
+          {TOPICS.filter((t) => t.group === group).map((t) => (
+            <button
+              key={t.id}
+              className={'topic-toggle' + (selected.includes(t.id) ? ' on' : '')}
+              aria-pressed={selected.includes(t.id)}
+              onClick={() => toggle(t.id)}
+            >
+              <span className="box" />
+              <span className="name">{t.name}</span>
+              <span className="count">{counts?.[t.id] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </aside>
+  );
 }

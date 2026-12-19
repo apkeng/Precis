@@ -78,4 +78,5 @@ export function authErrorMessage(err: unknown): string | null {
   return messages[code] ?? (err instanceof Error ? err.message : String(err));
 }
 
-export type { User };
+/** What the app needs to know of a signed-in reader. */
+export type Reader = Pick<User, 'uid' | 'email' | 'getIdToken'>;

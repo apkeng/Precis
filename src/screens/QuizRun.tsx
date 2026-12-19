@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { Quiz } from '../api';
 import { fmtDate } from '../lib/dates';
 import { TOPICS_BY_ID } from '../topics';
@@ -38,6 +39,21 @@ export function QuizRun({ state, setState, onExit, onFinish, onOpenEvent }: Prop
     }
   };
 
+  const onKey = useRef<(ev: KeyboardEvent) => void>(() => {});
+  onKey.current = (ev) => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    const key = ev.key.toLowerCase();
+    const i = /^[1-4]$/.test(key) ? Number(key) - 1 : LETTERS.indexOf(key);
+    if (key.length === 1 && i >= 0 && i < q.options.length && !revealed) setState({ ...state, picked: i });
+    // Enter on a focused button already presses that button.
+    if (ev.key === 'Enter' && !(ev.target instanceof Element && ev.target.closest('button, a'))) primary();
+  };
+  useEffect(() => {
+    const on = (ev: KeyboardEvent) => onKey.current(ev);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
   const optionClass = (i: number) => {
     if (revealed) return i === q.answer ? ' correct' : i === picked ? ' wrong' : '';
     return i === picked ? ' picked' : '';
@@ -70,6 +86,7 @@ export function QuizRun({ state, setState, onExit, onFinish, onOpenEvent }: Prop
         </div>
       </div>
 
+      <div className="quiz-sheet" key={qi}>
       <div className="tagrow">
         <span className="eyebrow accent">{q.type}</span>
         <span className="tag lg">{TOPICS_BY_ID[q.topic]?.name ?? q.topic}</span>
@@ -121,6 +138,8 @@ export function QuizRun({ state, setState, onExit, onFinish, onOpenEvent }: Prop
           {!revealed ? 'Check answer' : last ? 'See results' : 'Next question'}
         </button>
       </div>
+      </div>
+      <p className="quiz-keys">Keyboard: A to D picks an answer, Enter checks it.</p>
     </main>
   );
 }

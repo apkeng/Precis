@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import { referenceDate, usingSampleData } from './api';
 import type { EventSummary, Period, Quiz } from './api';
 import { ApiError } from './api/http';
-import { signOut } from './auth/reader';
 import { useAccount } from './auth/useAccount';
-import { Explore } from './screens/Explore';
+import { ClipContext } from './components/ClipButton';
+import { ClipGate } from './screens/ClipGate';
+import { Clippings } from './screens/Clippings';
+import { Explore, TopicsRail } from './screens/Explore';
+import { Paper } from './screens/Paper';
 import { EventView } from './screens/EventView';
 import { QuizAccess } from './screens/QuizAccess';
 import { QuizRun, type QuizState } from './screens/QuizRun';
@@ -12,15 +15,17 @@ import { QuizSetup, type QuizSettings } from './screens/QuizSetup';
 import { ReadGate } from './screens/ReadGate';
 import { Results } from './screens/Results';
 import { TraceView } from './screens/TraceView';
+import { library, streak, useLibrary } from './lib/library';
 import { defaultPreset, presets } from './lib/presets';
 import { useEventSearch } from './lib/useEventSearch';
 import { FORMAT_IDS, TOPIC_IDS } from './topics';
 
-export type View = 'explore' | 'event' | 'trace' | 'setup' | 'quiz' | 'results' | 'signin';
+export type View = 'explore' | 'event' | 'trace' | 'setup' | 'quiz' | 'results' | 'signin' | 'clips';
 
 const NAV: [label: string, views: View[]][] = [
-  ['Explore', ['explore', 'event', 'trace']],
+  ['Read', ['explore', 'event', 'trace']],
   ['Quiz', ['setup', 'quiz', 'results']],
+  ['My clippings', ['clips']],
 ];
 
 const QUIZ_VIEWS: View[] = ['setup', 'quiz', 'results'];
@@ -48,6 +53,17 @@ export default function App() {
     difficulty: 'Mixed',
   });
   const [run, setRun] = useState<QuizState | null>(null);
+  const lib = useLibrary();
+  const days = streak(lib.days);
+  // Reading as a paper to flip through, or as a plain list.
+  const [mode, setMode] = useState<'flip' | 'list'>(() => (localStorage.getItem('precis.mode') === 'list' ? 'list' : 'flip'));
+  useEffect(() => localStorage.setItem('precis.mode', mode), [mode]);
+  const [showTopics, setShowTopics] = useState(false);
+  const [showDates, setShowDates] = useState(false);
+  // The open page belongs to one edition; a new search starts at the front.
+  const edition = [period.from, period.to, selected.join(), q].join('|');
+  const [place, setPlace] = useState({ edition, page: 0 });
+  const page = place.edition === edition ? place.page : 0;
 
   const setView = useCallback((v: View) => {
     setViewState(v);
@@ -68,14 +84,33 @@ export default function App() {
   };
   const openEvent = (id: string) => {
     setEventId(id);
-    setOpened(events.data?.events.find((e) => e.id === id));
+    setOpened(events.data?.events.find((e) => e.id === id) ?? lib.clips.find((c) => c.event.id === id)?.event);
     setView('event');
   };
   // Event pages are for signed-in readers (sample data has no sign-in).
   const canRead = usingSampleData || !!reader.user;
+  // Clippings need an account. A story clipped while signed out waits here,
+  // and is saved once the reader signs in.
+  const [toClip, setToClip] = useState<EventSummary | undefined>(undefined);
+  const [returnTo, setReturnTo] = useState<View>('explore');
+  const uid = reader.user?.uid ?? null;
+  const signIn = (event?: EventSummary) => {
+    setToClip(event);
+    setReturnTo(view);
+    setView('signin');
+  };
+  const leaveSignIn = () => {
+    setToClip(undefined);
+    setView(returnTo);
+  };
+  const clip = (event: EventSummary) => (uid ? library.toggleClip(event) : signIn(event));
+  useLayoutEffect(() => (uid ? library.openClips(uid, reader.api) : undefined), [uid, reader.api]);
   useEffect(() => {
-    if (view === 'signin' && reader.user) setView('explore');
-  }, [view, reader.user, setView]);
+    if (view !== 'signin' || !uid) return;
+    if (toClip) library.addClip(toClip);
+    setToClip(undefined);
+    setView(returnTo);
+  }, [view, uid, toClip, returnTo, setView]);
   /** Before drafting a quiz: true if the reader may, otherwise sends them
    * to sign in or subscribe. */
   const requireQuizAccess = () => {
@@ -97,14 +132,18 @@ export default function App() {
 
   const events = useEventSearch(period, selected, q);
   const list = events.data;
+  const at = list?.events.findIndex((e) => e.id === eventId) ?? -1;
+  const next = at >= 0 ? list?.events[at + 1] : undefined;
   const dirty = draft.from !== period.from || draft.to !== period.to || draftQ.trim() !== q;
 
   return (
+    <ClipContext value={clip}>
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand">
             <div className="brand-name">Current affairs on the go</div>
+            {usingSampleData && <span className="sample-badge">Sample data</span>}
           </div>
           <nav className="nav">
             {NAV.map(([label, views]) => (
@@ -114,20 +153,26 @@ export default function App() {
                 onClick={() => setView(views[0])}
               >
                 {label}
+                {label === 'My clippings' && lib.clips.length > 0 && <span className="nav-n">{lib.clips.length}</span>}
               </button>
             ))}
           </nav>
+          {days > 0 && (
+            <div className="streak" title="Days in a row you’ve read a story">
+              <b>{days}</b> day{days === 1 ? '' : 's'} running
+            </div>
+          )}
           {reader.user && (
             <div className="reader-user">
               <span>{reader.user.email}</span>
-              <button className="link" onClick={() => signOut()}>
+              <button className="link" onClick={() => library.flushClips().then(reader.signOut)}>
                 Sign out
               </button>
             </div>
           )}
-          {reader.user === null && !usingSampleData && view !== 'signin' && (
+          {reader.user === null && view !== 'signin' && (
             <div className="reader-user">
-              <button className="btn outline sm" onClick={() => setView('signin')}>
+              <button className="btn outline sm" onClick={() => signIn()}>
                 Sign in
               </button>
             </div>
@@ -135,9 +180,9 @@ export default function App() {
         </div>
       </header>
 
-      <div className="periodbar">
+      {(view === 'explore' || view === 'setup') && (
+      <div className={'periodbar' + (showDates ? ' open' : '')}>
         <div className="periodbar-inner">
-          <div className="eyebrow">Period</div>
           <form className="period-search" onSubmit={search}>
             <input
               type="date"
@@ -166,7 +211,7 @@ export default function App() {
               Search
             </button>
           </form>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div className="period-presets">
             {presets(referenceDate).map((p) => (
               <button
                 key={p.key}
@@ -177,14 +222,56 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="stats">
-            {usingSampleData && <span className="sample-badge">Sample data</span>}{' '}
+          <button className="link dates-toggle" aria-expanded={showDates} onClick={() => setShowDates(!showDates)}>
+            {showDates ? 'Hide dates and search' : 'Dates and search'}
+          </button>
+          {view === 'explore' && (
+            <div className="view-tools">
+              {mode === 'flip' && (
+                <button className={'pill' + (showTopics ? ' on' : '')} aria-expanded={showTopics} onClick={() => setShowTopics(!showTopics)}>
+                  {selected.length === TOPIC_IDS.length ? 'All topics' : `${selected.length} of ${TOPIC_IDS.length} topics`}
+                </button>
+              )}
+              <div className="segmented">
+                <button className={mode === 'flip' ? 'on' : ''} aria-pressed={mode === 'flip'} onClick={() => setMode('flip')}>
+                  Flip
+                </button>
+                <button className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>
+                  List
+                </button>
+              </div>
+            </div>
+          )}
+          <div className={'stats' + (view === 'explore' && mode === 'flip' ? ' hide' : '')}>
             {events.status === 'loading' ? 'Searching…' : list ? `${list.total} events · ${list.clippingCount} clippings` : ''}
           </div>
         </div>
       </div>
+      )}
 
-      {view === 'explore' && (
+      {view === 'explore' && mode === 'flip' && showTopics && (
+        <div className="topics-drawer">
+          <TopicsRail selected={selected} setSelected={setSelected} counts={list?.topicCounts} />
+        </div>
+      )}
+      {view === 'explore' && mode === 'flip' && (
+        <Paper
+          events={events}
+          period={period}
+          selected={selected}
+          page={page}
+          setPage={(n) => setPlace({ edition, page: n })}
+          onOpen={openEvent}
+          onQuiz={() => setView('setup')}
+          onTopic={(id) => {
+            setSelected([id]);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {view === 'clips' && !uid && <ClipGate reader={reader} onBack={() => setView('explore')} />}
+      {view === 'clips' && uid && <Clippings onOpen={openEvent} onRead={() => setView('explore')} />}
+      {view === 'explore' && mode === 'list' && (
         <Explore
           events={events}
           period={period}
@@ -195,7 +282,8 @@ export default function App() {
           onQuiz={() => setView('setup')}
         />
       )}
-      {view === 'signin' && <ReadGate reader={reader} onBack={() => setView('explore')} backLabel="Back to events" />}
+      {view === 'signin' && toClip && <ClipGate reader={reader} event={toClip} onBack={leaveSignIn} />}
+      {view === 'signin' && !toClip && <ReadGate reader={reader} onBack={leaveSignIn} />}
       {(view === 'event' || view === 'trace') && eventId && !canRead && (
         <ReadGate
           reader={reader}
@@ -207,7 +295,8 @@ export default function App() {
       {view === 'event' && eventId && canRead && (
         <EventView
           eventId={eventId}
-          period={period}
+          next={next}
+          onOpen={openEvent}
           onBack={() => setView('explore')}
           onTrace={() => setView('trace')}
           requireQuizAccess={requireQuizAccess}
@@ -259,5 +348,6 @@ export default function App() {
         />
       )}
     </div>
+    </ClipContext>
   );
 }

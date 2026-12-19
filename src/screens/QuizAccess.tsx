@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { usingSampleData } from '../api';
 import type { Account, Payment } from '../api/account';
+import { signInSample } from '../auth/demo';
 import {
   authErrorMessage,
   resetPassword,
@@ -78,8 +80,25 @@ interface SignInProps {
   note: React.ReactNode;
 }
 
-/** Create an account or sign in: Google, or email + password. */
-export function SignIn({ eyebrow, titles, note }: SignInProps) {
+/** Create an account or sign in. Sample data has no accounts to check, so it
+ * offers a stand-in reader rather than a form that would take real details. */
+export function SignIn(props: SignInProps) {
+  if (!usingSampleData) return <SignInForm {...props} />;
+  return (
+    <Card eyebrow={props.eyebrow} title={props.titles[1]}>
+      <div className="note">{props.note}</div>
+      <button className="btn primary" onClick={signInSample}>
+        Continue as the sample reader
+      </button>
+      <div className="note">
+        This is the sample version. The real one asks for Google, or an email and password, here.
+      </div>
+    </Card>
+  );
+}
+
+/** Google, or email + password. */
+function SignInForm({ eyebrow, titles, note }: SignInProps) {
   const [mode, setMode] = useState<'signup' | 'signin'>('signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

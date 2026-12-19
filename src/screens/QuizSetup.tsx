@@ -79,7 +79,7 @@ export function QuizSetup({ period, selected, setSelected, settings, setSettings
         <div className="page-head">
           <div className="eyebrow accent">New quiz</div>
           <h1>Test yourself on {rangeLabel(period.from, period.to)}</h1>
-          <div className="sub">Change the period in the bar above. Topic selection carries over from Explore.</div>
+          <div className="sub">Change the period in the bar above. Topic selection carries over from Read.</div>
         </div>
 
         <div className="field">
