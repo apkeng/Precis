@@ -1,9 +1,41 @@
-// Lays a list of events out as a newspaper: a front page, an index, desk
-// pages of one to three stories, and a back page.
+// Lays a list of events out as a newspaper: a front page, a contents page,
+// section pages of one to three stories, and a back page.
 
 import type { EventSummary } from '../api';
 
-export const DESKS = [
+export interface Section {
+  /** As on the contents page. */
+  name: string;
+  /** As on the tabs, where there's little room. */
+  tab: string;
+  topics: string[];
+}
+
+/** The paper's sections: the syllabus topics in the order of the topic list
+ * (see topics.ts), with those that cover the same ground under one name. */
+export const SECTIONS: Section[] = [
+  { name: 'National Events', tab: 'National', topics: ['natevents'] },
+  { name: 'International Events & Relations', tab: 'International', topics: ['intlevents', 'ir'] },
+  { name: 'Economy & Social Development', tab: 'Economy', topics: ['econsoc', 'economy'] },
+  { name: 'Environment & Ecology', tab: 'Environment', topics: ['ecology', 'env'] },
+  { name: 'Polity & Governance', tab: 'Polity', topics: ['polgov', 'const'] },
+  { name: 'General Science & Tech', tab: 'Science', topics: ['gensci', 'scitech'] },
+  { name: 'Indian Society', tab: 'Society', topics: ['society'] },
+  { name: 'Geography', tab: 'Geography', topics: ['geo'] },
+  { name: 'Social Justice', tab: 'Social Justice', topics: ['socjust'] },
+  { name: 'Security', tab: 'Security', topics: ['security'] },
+  { name: 'Case Studies', tab: 'Case Studies', topics: ['cases'] },
+];
+
+/** An event is printed once, under its main (first) topic. With topics
+ * switched off, under the first one still `on`, which is why it's there. */
+export function sectionOf(e: EventSummary, on?: string[]): Section {
+  const main = e.topics.find((t) => !on || on.includes(t)) ?? e.topics[0];
+  return SECTIONS.find((s) => s.topics.includes(main)) ?? SECTIONS[0];
+}
+
+/** The themes the plates are drawn for (see plates.ts). */
+const DESKS = [
   'Nation',
   'World',
   'Polity',
@@ -35,8 +67,8 @@ const DESK_OF: Record<string, Desk> = {
   cases: 'Ethics',
 };
 
-/** The desk of the event's first specific topic; the broad "national" and
- * "international events" topics only decide when there is nothing else. */
+/** The theme to picture: the event's first specific topic. The broad
+ * "national" and "international events" only decide when there is nothing else. */
 export function deskOf(e: EventSummary): Desk {
   const specific = e.topics.find((t) => t !== 'natevents' && t !== 'intlevents');
   return DESK_OF[specific ?? e.topics[0]] ?? 'Nation';
@@ -45,20 +77,20 @@ export function deskOf(e: EventSummary): Desk {
 export type PageDef =
   | { kind: 'front'; events: EventSummary[] }
   | { kind: 'index' }
-  | { kind: 'stories'; desk: Desk; events: EventSummary[] }
+  | { kind: 'stories'; section: Section; events: EventSummary[] }
   | { kind: 'coverage' }
   | { kind: 'back' };
 
 /** Every event given, each once. While more are `stillComing` there's only
  * the front page: the rest would be laid out again when they arrive. */
-export function buildEdition(events: EventSummary[], stillComing = false): PageDef[] {
+export function buildEdition(events: EventSummary[], topics?: string[], stillComing = false): PageDef[] {
   if (!events.length) return [];
   if (stillComing) return [{ kind: 'front', events: events.slice(0, 3) }];
   const pages: PageDef[] = [{ kind: 'front', events: events.slice(0, 3) }, { kind: 'index' }];
   const inside = events.slice(3);
-  for (const desk of DESKS) {
-    const list = inside.filter((e) => deskOf(e) === desk);
-    for (let i = 0; i < list.length; i += 3) pages.push({ kind: 'stories', desk, events: list.slice(i, i + 3) });
+  for (const section of SECTIONS) {
+    const list = inside.filter((e) => sectionOf(e, topics) === section);
+    for (let i = 0; i < list.length; i += 3) pages.push({ kind: 'stories', section, events: list.slice(i, i + 3) });
   }
   // A folded paper has an even number of pages.
   if (pages.length % 2 === 0) pages.push({ kind: 'coverage' });
@@ -66,20 +98,19 @@ export function buildEdition(events: EventSummary[], stillComing = false): PageD
   return pages;
 }
 
-export interface DeskStart {
-  desk: Desk;
+export interface SectionStart {
+  section: Section;
   page: number;
-  top: EventSummary;
   count: number;
 }
 
-/** Where each desk starts: its first page and that page's top story. */
-export function deskStarts(pages: PageDef[]): DeskStart[] {
-  return DESKS.flatMap((desk) => {
+/** Where each section starts: its first page, and how many stories it has. */
+export function sectionStarts(pages: PageDef[]): SectionStart[] {
+  return SECTIONS.flatMap((section) => {
     const mine = pages.flatMap((p, page) =>
-      p.kind === 'stories' && p.desk === desk ? [{ page, events: p.events }] : [],
+      p.kind === 'stories' && p.section === section ? [{ page, events: p.events }] : [],
     );
     if (!mine.length) return [];
-    return [{ desk, page: mine[0].page, top: mine[0].events[0], count: mine.reduce((n, m) => n + m.events.length, 0) }];
+    return [{ section, page: mine[0].page, count: mine.reduce((n, m) => n + m.events.length, 0) }];
   });
 }

@@ -201,7 +201,7 @@ textarea {
 .desk-tabs button {
   flex: none;
   font-size: 15px;
-  padding: 8px 13px 9px;
+  padding: 8px 12px 9px;
   min-height: 40px;
   border: 0;
   border-radius: 8px 8px 0 0;
@@ -528,7 +528,7 @@ textarea {
   flex-direction: column;
 }
 .index-list li {
-  flex: 0 1 84px;
+  flex: 0 1 60px;
   min-height: 0;
   border-top: 1px solid var(--sheet-line);
 }
@@ -553,19 +553,11 @@ textarea {
 .index-desk,
 .index-page {
   font-family: var(--hd);
-  font-size: 20px;
+  font-size: clamp(18px, 4.4cqi, 21px);
   line-height: 1.25;
 }
 .index-page {
   color: var(--accent);
-}
-.index-top {
-  grid-column: 1 / -1;
-  font-size: 14px;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .backpage {
   flex: 1 !important;

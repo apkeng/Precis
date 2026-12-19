@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventSummary } from '../api';
-import { buildEdition, deskStarts } from './edition';
+import { TOPIC_IDS } from '../topics';
+import { SECTIONS, buildEdition, sectionOf, sectionStarts } from './edition';
 
 const TOPICS = ['ir', 'const', 'economy', 'scitech', 'env', 'society', 'security', 'natevents'];
 const events = (n: number): EventSummary[] =>
@@ -25,16 +26,28 @@ describe('buildEdition', () => {
     }
   });
 
-  it('keeps each desk together and the page count even', () => {
+  it('keeps each section together and the page count even', () => {
     const pages = buildEdition(events(500));
     expect(pages.length % 2).toBe(0);
-    const desks = pages.flatMap((p) => (p.kind === 'stories' ? [p.desk] : []));
-    const runs = desks.filter((d, i) => d !== desks[i - 1]);
-    expect(runs.length).toBe(new Set(desks).size);
-    expect(deskStarts(pages).reduce((n, s) => n + s.count, 0)).toBe(497);
+    const names = pages.flatMap((p) => (p.kind === 'stories' ? [p.section.name] : []));
+    const runs = names.filter((d, i) => d !== names[i - 1]);
+    expect(runs.length).toBe(new Set(names).size);
+    expect(sectionStarts(pages).reduce((n, s) => n + s.count, 0)).toBe(497);
+  });
+
+  it('has a section for every syllabus topic, in the topic list’s order', () => {
+    expect(SECTIONS.flatMap((s) => s.topics).sort()).toEqual([...TOPIC_IDS].sort());
+    const firsts = SECTIONS.map((s) => TOPIC_IDS.indexOf(s.topics[0]));
+    expect(firsts).toEqual([...firsts].sort((a, b) => a - b));
+  });
+
+  it('files an event under its main topic, or the first one switched on', () => {
+    const e = { ...events(1)[0], topics: ['natevents', 'gensci', 'security'] };
+    expect(sectionOf(e).name).toBe('National Events');
+    expect(sectionOf(e, ['security', 'scitech']).name).toBe('Security');
   });
 
   it('has only the front page while the rest is on its way', () => {
-    expect(buildEdition(events(60), true)).toHaveLength(1);
+    expect(buildEdition(events(60), undefined, true)).toHaveLength(1);
   });
 });

@@ -5,7 +5,7 @@ import { FlipBook, STRIPS, type FlipHandle } from '../components/FlipBook';
 import { Plate } from '../components/Plate';
 import { Waiting } from '../components/Waiting';
 import { fmtDate, rangeLabel } from '../lib/dates';
-import { buildEdition, deskStarts, type PageDef } from '../lib/edition';
+import { buildEdition, sectionStarts, type PageDef, type Section } from '../lib/edition';
 import { useLibrary } from '../lib/library';
 import { arrangePlates } from '../lib/plates';
 import type { EventSearch } from '../lib/useEventSearch';
@@ -64,11 +64,13 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
   }, [hasMore, loadingMore, moreError, fetchRest]);
   const partial = !!list && list.events.length < list.total;
   const pages = useMemo(() => {
-    const laid = buildEdition(list?.events ?? [], partial);
+    const laid = buildEdition(list?.events ?? [], selected, partial);
     arrangePlates(laid);
     return laid;
+    // `selected` changes a moment before the list it asks for arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, partial]);
-  const starts = useMemo(() => deskStarts(pages), [pages]);
+  const starts = useMemo(() => sectionStarts(pages), [pages]);
   const range = rangeLabel(period.from, period.to);
   const read = new Set(lib.read);
   const all = list?.events ?? [];
@@ -78,10 +80,10 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
   const spread = double && open > 0 ? Math.ceil(open / 2) * 2 - 1 : open;
   const showing = double && spread > 0 && spread + 1 < pages.length ? [spread, spread + 1] : [spread];
   const pageNo = showing.map((n) => n + 1).join(' and ');
-  const tabOn = (from: number, desk?: string) =>
+  const tabOn = (from: number, section?: Section) =>
     showing.some((n) => {
       const p = pages[n];
-      return desk ? p?.kind === 'stories' && p.desk === desk : n === from;
+      return section ? p?.kind === 'stories' && p.section === section : n === from;
     });
 
   const tabs = useRef<HTMLDivElement>(null);
@@ -176,11 +178,10 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
             <h2 className="page-title">In this edition</h2>
             <ol className="index-list">
               {starts.map((s) => (
-                <li key={s.desk}>
+                <li key={s.section.name}>
                   <button onClick={() => book.current?.goTo(s.page)}>
-                    <span className="index-desk">{s.desk}</span>
+                    <span className="index-desk">{s.section.name}</span>
                     <span className="index-page">{s.page + 1}</span>
-                    <span className="index-top">{s.top.title}</span>
                   </button>
                 </li>
               ))}
@@ -202,8 +203,8 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
         return (
           <>
             <h2 className="page-title">What the papers covered</h2>
-            <p className="page-sub">Events per syllabus topic in this period. An event can count under several.</p>
-            {bars(10, false)}
+            <p className="page-sub">The syllabus topics with the most events in this period. An event can count under several.</p>
+            {bars(7, false)}
           </>
         );
       case 'back':
@@ -224,7 +225,7 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
 
   const nameOf = (i: number) => {
     const p = pages[i];
-    return p?.kind === 'stories' ? p.desk : p?.kind === 'back' ? 'Back page' : 'Current affairs on the go';
+    return p?.kind === 'stories' ? p.section.name : p?.kind === 'back' ? 'Back page' : 'Current affairs on the go';
   };
   const renderPage = (i: number) => {
     const p = pages[i];
@@ -255,13 +256,17 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
           )}
           {pages.length > 0 && (
             <div className={events.status === 'loading' ? 'stale' : undefined}>
-              <div className="desk-tabs" ref={tabs} role="group" aria-label="Go to a desk">
+              <div className="desk-tabs" ref={tabs} role="group" aria-label="Go to a section">
                 <button className={tabOn(0) ? 'on' : ''} onClick={() => book.current?.goTo(0)}>
                   Front page
                 </button>
                 {starts.map((s) => (
-                  <button key={s.desk} className={tabOn(s.page, s.desk) ? 'on' : ''} onClick={() => book.current?.goTo(s.page)}>
-                    {s.desk}
+                  <button
+                    key={s.section.name}
+                    className={tabOn(s.page, s.section) ? 'on' : ''}
+                    onClick={() => book.current?.goTo(s.page)}
+                  >
+                    {s.section.tab}
                   </button>
                 ))}
                 <button className={tabOn(pages.length - 1) ? 'on' : ''} onClick={() => book.current?.goTo(pages.length - 1)}>
