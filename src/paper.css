@@ -1435,3 +1435,12 @@ button.bars-row:hover .bars-name {
 .admin-user {
   margin-left: auto;
 }
+
+/* Plus Jakarta Sans sets a narrow space, which closes up at display sizes. */
+h1,
+h2,
+h3,
+.brand-name,
+.nameplate {
+  word-spacing: 0.08em;
+}

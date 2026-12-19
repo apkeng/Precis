@@ -1,8 +1,8 @@
-/* Précis — two-tone eggshell and light red. Putrey for display type, Petrona
+/* Précis — two-tone eggshell and light red. Plus Jakarta Sans for display type, Petrona
    for reading text. Values follow project/Precis.dc.html. */
 
 :root {
-  --hd: Putrey, 'Young Serif', serif;
+  --hd: 'Plus Jakarta Sans', system-ui, sans-serif;
   --bd: Petrona, serif;
 
   --bg: #f3ede0; /* eggshell page */

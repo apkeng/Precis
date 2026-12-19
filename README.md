@@ -88,10 +88,8 @@ implementing that interface.
 
 ## Notes
 
-- **Font.** Headlines use Putrey with Petrona for body text, as designed.
-  Putrey loads from cdnfonts.com and falls back to Young Serif. The free
-  Putrey is a demo licensed for personal use only, so a public launch needs
-  the commercial licence from Alit Design.
+- **Font.** Headlines use Plus Jakarta Sans and body text Petrona, both from
+  Google Fonts under the Open Font License (free for commercial use).
 - **Period presets** count back from today against the backend: last 7
   days, this month, last two months, last 90 days. Against the sample data
   they count back from 30 Sep 2026, which gives the design's presets.
