@@ -47,6 +47,18 @@ describe('buildEdition', () => {
     expect(sectionOf(e, ['security', 'scitech']).name).toBe('Security');
   });
 
+  it('files national and international events tagged Society or Social Justice as news', () => {
+    const under = (topics: string[], on?: string[]) => sectionOf({ ...events(1)[0], topics }, on).name;
+    expect(under(['society', 'natevents'])).toBe('National Events');
+    expect(under(['polgov', 'socjust', 'natevents'])).toBe('National Events');
+    expect(under(['socjust', 'intlevents'])).toBe('International Events & Relations');
+    expect(under(['society', 'intlevents', 'natevents'])).toBe('International Events & Relations');
+    // Without both kinds of tag (or with one switched off) the main topic decides.
+    expect(under(['society', 'polgov'])).toBe('Indian Society');
+    expect(under(['polgov', 'natevents'])).toBe('Polity & Governance');
+    expect(under(['society', 'natevents'], ['society'])).toBe('Indian Society');
+  });
+
   it('has only the front page while the rest is on its way', () => {
     expect(buildEdition(events(60), undefined, true)).toHaveLength(1);
   });

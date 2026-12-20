@@ -28,9 +28,14 @@ export const SECTIONS: Section[] = [
 ];
 
 /** An event is printed once, under its main (first) topic. With topics
- * switched off, under the first one still `on`, which is why it's there. */
+ * switched off, under the first one still `on`, which is why it's there.
+ * The exception: national and international events that are also tagged Society
+ * or Social Justice always go under National or International Events. */
 export function sectionOf(e: EventSummary, on?: string[]): Section {
-  const main = e.topics.find((t) => !on || on.includes(t)) ?? e.topics[0];
+  const topics = e.topics.filter((t) => !on || on.includes(t));
+  const news = topics.find((t) => t === 'natevents' || t === 'intlevents');
+  const social = topics.includes('society') || topics.includes('socjust');
+  const main = (social && news) || (topics[0] ?? e.topics[0]);
   return SECTIONS.find((s) => s.topics.includes(main)) ?? SECTIONS[0];
 }
 
