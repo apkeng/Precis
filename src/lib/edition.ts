@@ -12,9 +12,9 @@ export interface Section {
 }
 
 /** The paper's sections: the syllabus topics in the order of the topic list
- * (see topics.ts), with those that cover the same ground under one name. */
+ * (see topics.ts), with those that cover the same ground under one name.
+ * National Events has no section: its stories go under their other topics. */
 export const SECTIONS: Section[] = [
-  { name: 'National Events', tab: 'National', topics: ['natevents'] },
   { name: 'International Events & Relations', tab: 'International', topics: ['intlevents', 'ir'] },
   { name: 'Economy & Social Development', tab: 'Economy', topics: ['econsoc', 'economy'] },
   { name: 'Environment & Ecology', tab: 'Environment', topics: ['ecology', 'env'] },
@@ -27,16 +27,19 @@ export const SECTIONS: Section[] = [
   { name: 'Case Studies', tab: 'Case Studies', topics: ['cases'] },
 ];
 
-/** An event is printed once, under its main (first) topic. With topics
- * switched off, under the first one still `on`, which is why it's there.
- * The exception: national and international events that are also tagged Society
- * or Social Justice always go under National or International Events. */
+/** Where a story tagged National Events and nothing else goes. */
+const DOMESTIC = SECTIONS.find((s) => s.topics.includes('polgov'))!;
+
+/** An event is printed once, under its main (first) topic other than National
+ * Events. With topics switched off, under the first one still `on`, if any.
+ * The exception: international events that are also tagged Society or Social
+ * Justice always go under International Events. */
 export function sectionOf(e: EventSummary, on?: string[]): Section {
-  const topics = e.topics.filter((t) => !on || on.includes(t));
-  const news = topics.find((t) => t === 'natevents' || t === 'intlevents');
-  const social = topics.includes('society') || topics.includes('socjust');
-  const main = (social && news) || (topics[0] ?? e.topics[0]);
-  return SECTIONS.find((s) => s.topics.includes(main)) ?? SECTIONS[0];
+  const own = e.topics.filter((t) => t !== 'natevents');
+  const topics = own.filter((t) => !on || on.includes(t));
+  const abroad = topics.includes('intlevents') && (topics.includes('society') || topics.includes('socjust'));
+  const main = abroad ? 'intlevents' : (topics[0] ?? own[0]);
+  return SECTIONS.find((s) => s.topics.includes(main)) ?? DOMESTIC;
 }
 
 /** The themes the plates are drawn for (see plates.ts). */

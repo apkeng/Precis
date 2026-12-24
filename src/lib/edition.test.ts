@@ -35,28 +35,36 @@ describe('buildEdition', () => {
     expect(sectionStarts(pages).reduce((n, s) => n + s.count, 0)).toBe(497);
   });
 
-  it('has a section for every syllabus topic, in the topic list’s order', () => {
-    expect(SECTIONS.flatMap((s) => s.topics).sort()).toEqual([...TOPIC_IDS].sort());
+  it('has a section for every syllabus topic but National Events, in the topic list’s order', () => {
+    expect(SECTIONS.flatMap((s) => s.topics).sort()).toEqual(TOPIC_IDS.filter((t) => t !== 'natevents').sort());
     const firsts = SECTIONS.map((s) => TOPIC_IDS.indexOf(s.topics[0]));
     expect(firsts).toEqual([...firsts].sort((a, b) => a - b));
   });
 
   it('files an event under its main topic, or the first one switched on', () => {
     const e = { ...events(1)[0], topics: ['natevents', 'gensci', 'security'] };
-    expect(sectionOf(e).name).toBe('National Events');
+    expect(sectionOf(e).name).toBe('General Science & Tech');
     expect(sectionOf(e, ['security', 'scitech']).name).toBe('Security');
   });
 
-  it('files national and international events tagged Society or Social Justice as news', () => {
-    const under = (topics: string[], on?: string[]) => sectionOf({ ...events(1)[0], topics }, on).name;
-    expect(under(['society', 'natevents'])).toBe('National Events');
-    expect(under(['polgov', 'socjust', 'natevents'])).toBe('National Events');
+  const under = (topics: string[], on?: string[]) => sectionOf({ ...events(1)[0], topics }, on).name;
+
+  it('files national events under their other topics', () => {
+    expect(under(['natevents', 'society'])).toBe('Indian Society');
+    expect(under(['polgov', 'socjust', 'natevents'])).toBe('Polity & Governance');
+    // Also when National Events is the only topic switched on.
+    expect(under(['natevents', 'economy'], ['natevents'])).toBe('Economy & Social Development');
+    // With no other topic at all: domestic news, so Polity & Governance.
+    expect(under(['natevents'])).toBe('Polity & Governance');
+  });
+
+  it('files international events tagged Society or Social Justice as news', () => {
     expect(under(['socjust', 'intlevents'])).toBe('International Events & Relations');
-    expect(under(['society', 'intlevents', 'natevents'])).toBe('International Events & Relations');
+    expect(under(['society', 'natevents', 'intlevents'])).toBe('International Events & Relations');
     // Without both kinds of tag (or with one switched off) the main topic decides.
     expect(under(['society', 'polgov'])).toBe('Indian Society');
-    expect(under(['polgov', 'natevents'])).toBe('Polity & Governance');
-    expect(under(['society', 'natevents'], ['society'])).toBe('Indian Society');
+    expect(under(['polgov', 'intlevents'])).toBe('Polity & Governance');
+    expect(under(['society', 'intlevents'], ['society'])).toBe('Indian Society');
   });
 
   it('has only the front page while the rest is on its way', () => {
