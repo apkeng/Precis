@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventSummary } from '../api';
 import { TOPIC_IDS } from '../topics';
-import { SECTIONS, buildEdition, sectionOf, sectionStarts } from './edition';
+import { SECTIONS, buildEdition, paperTopics, sectionOf, sectionStarts } from './edition';
 
 const TOPICS = ['ir', 'const', 'economy', 'scitech', 'env', 'society', 'security', 'natevents'];
 const events = (n: number): EventSummary[] =>
@@ -65,6 +65,15 @@ describe('buildEdition', () => {
     expect(under(['society', 'polgov'])).toBe('Indian Society');
     expect(under(['polgov', 'intlevents'])).toBe('Polity & Governance');
     expect(under(['society', 'intlevents'], ['society'])).toBe('Indian Society');
+  });
+
+  it('never filters the paper by National Events', () => {
+    const but = (...off: string[]) => TOPIC_IDS.filter((t) => !off.includes(t));
+    expect(paperTopics(TOPIC_IDS)).toEqual(TOPIC_IDS);
+    expect(paperTopics(but('natevents'))).toEqual(TOPIC_IDS);
+    expect(paperTopics(but('economy'))).toEqual(but('economy', 'natevents'));
+    expect(paperTopics(['natevents'])).toEqual(TOPIC_IDS);
+    expect(paperTopics([])).toEqual([]);
   });
 
   it('has only the front page while the rest is on its way', () => {

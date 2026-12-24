@@ -2,6 +2,7 @@
 // section pages of one to three stories, and a back page.
 
 import type { EventSummary } from '../api';
+import { TOPIC_IDS } from '../topics';
 
 export interface Section {
   /** As on the contents page. */
@@ -26,6 +27,19 @@ export const SECTIONS: Section[] = [
   { name: 'Security', tab: 'Security', topics: ['security'] },
   { name: 'Case Studies', tab: 'Case Studies', topics: ['cases'] },
 ];
+
+/** The topics the paper can be filtered by: all but National Events. */
+export const PAPER_TOPIC_IDS = TOPIC_IDS.filter((t) => t !== 'natevents');
+
+/** The topics to print for a reader's selection. National Events isn't offered
+ * in the paper, so it can't keep in stories whose other topics are all off: it
+ * only counts when every other topic is on, for the stories with no other tag.
+ * Selected alone (in the list or quiz), it leaves the paper unfiltered. */
+export function paperTopics(selected: string[]): string[] {
+  const own = selected.filter((t) => t !== 'natevents');
+  const all = PAPER_TOPIC_IDS.every((t) => own.includes(t));
+  return all || (selected.length > 0 && !own.length) ? TOPIC_IDS : own;
+}
 
 /** Where a story tagged National Events and nothing else goes. */
 const DOMESTIC = SECTIONS.find((s) => s.topics.includes('polgov'))!;

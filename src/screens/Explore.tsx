@@ -160,15 +160,17 @@ function refreshedLabel(iso: string): string {
   return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-/** The syllabus topics as switches, with how many events each has. */
+/** The syllabus topics (or those `offered`) as switches, with how many events each has. */
 export function TopicsRail({
   selected,
   setSelected,
   counts,
+  offered = TOPIC_IDS,
 }: {
   selected: string[];
   setSelected: (ids: string[]) => void;
   counts?: Record<string, number>;
+  offered?: string[];
 }) {
   const toggle = (id: string) =>
     setSelected(selected.includes(id) ? selected.filter((t) => t !== id) : [...selected, id]);
@@ -188,7 +190,7 @@ export function TopicsRail({
       {GROUPS.map(([group, label]) => (
         <div key={group} className="topic-group">
           <div className="topic-group-name">{label}</div>
-          {TOPICS.filter((t) => t.group === group).map((t) => (
+          {TOPICS.filter((t) => t.group === group && offered.includes(t.id)).map((t) => (
             <button
               key={t.id}
               className={'topic-toggle' + (selected.includes(t.id) ? ' on' : '')}

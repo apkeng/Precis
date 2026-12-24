@@ -15,6 +15,7 @@ import { QuizSetup, type QuizSettings } from './screens/QuizSetup';
 import { ReadGate } from './screens/ReadGate';
 import { Results } from './screens/Results';
 import { TraceView } from './screens/TraceView';
+import { PAPER_TOPIC_IDS, paperTopics } from './lib/edition';
 import { library, streak, useLibrary } from './lib/library';
 import { defaultPreset, presets } from './lib/presets';
 import { useEventSearch } from './lib/useEventSearch';
@@ -60,8 +61,10 @@ export default function App() {
   useEffect(() => localStorage.setItem('precis.mode', mode), [mode]);
   const [showTopics, setShowTopics] = useState(false);
   const [showDates, setShowDates] = useState(false);
+  // The quiz setup shares the selection but offers every topic, like the list.
+  const topics = mode === 'flip' && !QUIZ_VIEWS.includes(view) ? paperTopics(selected) : selected;
   // The open page belongs to one edition; a new search starts at the front.
-  const edition = [period.from, period.to, selected.join(), q].join('|');
+  const edition = [period.from, period.to, topics.join(), q].join('|');
   const [place, setPlace] = useState({ edition, page: 0 });
   const page = place.edition === edition ? place.page : 0;
 
@@ -130,7 +133,7 @@ export default function App() {
     setView('quiz');
   };
 
-  const events = useEventSearch(period, selected, q);
+  const events = useEventSearch(period, topics, q);
   const list = events.data;
   const at = list?.events.findIndex((e) => e.id === eventId) ?? -1;
   const next = at >= 0 ? list?.events[at + 1] : undefined;
@@ -229,7 +232,7 @@ export default function App() {
             <div className="view-tools">
               {mode === 'flip' && (
                 <button className={'pill' + (showTopics ? ' on' : '')} aria-expanded={showTopics} onClick={() => setShowTopics(!showTopics)}>
-                  {selected.length === TOPIC_IDS.length ? 'All topics' : `${selected.length} of ${TOPIC_IDS.length} topics`}
+                  {topics.length === TOPIC_IDS.length ? 'All topics' : `${topics.length} of ${PAPER_TOPIC_IDS.length} topics`}
                 </button>
               )}
               <div className="segmented">
@@ -251,14 +254,19 @@ export default function App() {
 
       {view === 'explore' && mode === 'flip' && showTopics && (
         <div className="topics-drawer">
-          <TopicsRail selected={selected} setSelected={setSelected} counts={list?.topicCounts} />
+          <TopicsRail
+            selected={topics}
+            setSelected={(ids) => setSelected(paperTopics(ids))}
+            counts={list?.topicCounts}
+            offered={PAPER_TOPIC_IDS}
+          />
         </div>
       )}
       {view === 'explore' && mode === 'flip' && (
         <Paper
           events={events}
           period={period}
-          selected={selected}
+          selected={topics}
           page={page}
           setPage={(n) => setPlace({ edition, page: n })}
           onOpen={openEvent}

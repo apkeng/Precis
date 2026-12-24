@@ -5,7 +5,7 @@ import { FlipBook, STRIPS, type FlipHandle } from '../components/FlipBook';
 import { Plate } from '../components/Plate';
 import { Waiting } from '../components/Waiting';
 import { fmtDate, rangeLabel } from '../lib/dates';
-import { buildEdition, sectionStarts, type PageDef, type Section } from '../lib/edition';
+import { PAPER_TOPIC_IDS, buildEdition, sectionStarts, type PageDef, type Section } from '../lib/edition';
 import { useLibrary } from '../lib/library';
 import { arrangePlates } from '../lib/plates';
 import type { EventSearch } from '../lib/useEventSearch';
@@ -94,7 +94,7 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
   }, [open]);
 
   const coverage = TOPICS.map((t) => ({ ...t, count: list?.topicCounts[t.id] ?? 0 }))
-    .filter((t) => t.count && selected.includes(t.id))
+    .filter((t) => t.count && selected.includes(t.id) && PAPER_TOPIC_IDS.includes(t.id))
     .sort((a, b) => b.count - a.count);
   const maxCount = Math.max(1, ...coverage.map((c) => c.count));
   const bars = (n: number, pick: boolean) => (
