@@ -284,6 +284,12 @@ p {
   align-items: baseline;
   gap: 14px;
 }
+.brand-logo {
+  display: block;
+  width: auto;
+  height: 56px;
+  margin-bottom: 10px;
+}
 .brand-name {
   font-family: var(--hd);
   font-size: 24px;

@@ -347,13 +347,13 @@ textarea {
   padding-bottom: 6px;
   border-bottom: 3px double var(--ink);
 }
-.nameplate {
-  font-family: var(--hd);
-  font-weight: 400;
-  font-size: clamp(27px, 8.4cqi, 46px);
-  line-height: 1;
-  letter-spacing: -0.02em;
-  text-align: center;
+/* The logo sits in the header; the front page keeps a heading for screen readers only. */
+.front-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 .dateline {
@@ -1373,7 +1373,6 @@ button.bars-row:hover .bars-name {
 h1,
 h2,
 h3,
-.brand-name,
-.nameplate {
+.brand-name {
   word-spacing: 0.08em;
 }

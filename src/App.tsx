@@ -145,7 +145,7 @@ export default function App() {
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand">
-            <div className="brand-name">Current affairs on the go</div>
+            <img className="brand-logo" src="/logo.svg" alt="GS News Dossier" width={51} height={56} />
             {usingSampleData && <span className="sample-badge">Sample data</span>}
           </div>
           <nav className="nav">

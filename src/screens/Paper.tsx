@@ -160,7 +160,7 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
         const [lead, ...rest] = p.events;
         return (
           <>
-            <h1 className="nameplate">Current affairs on the go</h1>
+            <h1 className="front-heading">Front page</h1>
             <div className="dateline">
               <span>{range}</span>
               <span>
