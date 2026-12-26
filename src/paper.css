@@ -532,18 +532,37 @@ textarea {
   min-height: 0;
   border-top: 1px solid var(--sheet-line);
 }
+.index-head,
 .index-list button {
-  width: calc(100% + 12px);
-  height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  align-items: stretch;
   gap: 0 12px;
+}
+.index-list .index-head {
+  flex: 0 0 auto;
+  border-top: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.index-head span {
+  padding: 6px 0;
+}
+.index-head span:last-child {
+  background: var(--rose);
+  color: var(--rose-ink);
+  text-align: center;
+  white-space: nowrap;
+}
+.index-list button {
+  width: calc(100% + 6px);
+  height: 100%;
   text-align: left;
   border: 0;
   background: none;
   color: var(--ink);
-  padding: 4px 6px;
+  padding: 0 0 0 6px;
   margin-left: -6px;
   cursor: pointer;
 }
@@ -556,8 +575,18 @@ textarea {
   font-size: clamp(18px, 4.4cqi, 21px);
   line-height: 1.25;
 }
+.index-desk,
 .index-page {
+  display: flex;
+  align-items: center;
+}
+.index-page {
+  justify-content: center;
+  background: var(--rose-soft);
   color: var(--accent);
+}
+.index-list button:hover .index-page {
+  background: var(--rose);
 }
 .backpage {
   flex: 1 !important;

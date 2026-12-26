@@ -177,9 +177,16 @@ export function Paper({ events, period, selected, page, setPage, onOpen, onQuiz,
           <>
             <h2 className="page-title">In this edition</h2>
             <ol className="index-list">
+              <li className="index-head" aria-hidden>
+                <span>Section</span>
+                <span>Page number</span>
+              </li>
               {starts.map((s) => (
                 <li key={s.section.name}>
-                  <button onClick={() => book.current?.goTo(s.page)}>
+                  <button
+                    onClick={() => book.current?.goTo(s.page)}
+                    aria-label={`${s.section.name}, page number ${s.page + 1}`}
+                  >
                     <span className="index-desk">{s.section.name}</span>
                     <span className="index-page">{s.page + 1}</span>
                   </button>
